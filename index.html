@@ -62,7 +62,7 @@ body{margin:0}
 #log{height:140px;overflow-y:auto;font-size:14px;overflow-wrap:anywhere}
 #chat form{display:flex;gap:6px}#say{flex:1;min-width:0;font-size:16px;user-select:text;-webkit-user-select:text}
 #account input{flex:1 1 180px;min-width:0;font-size:16px;user-select:text;-webkit-user-select:text}
-#dbox input{font-size:16px}#shop .plus{font-size:36px}
+#dbox input{font-size:16px}#shoptabs{margin-bottom:12px}
 /* phone first: top bar, scrolling page, tabs along the bottom */
 #menu{position:absolute;inset:0;overflow:hidden;display:grid;grid-template:"bar" auto "pages" minmax(0,1fr) "nav" auto/minmax(0,1fr);background:var(--bg);color:var(--ink)}
 #bar{grid-area:bar;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
@@ -121,10 +121,10 @@ body{margin:0}
 <textarea id="code" aria-label="Map code" placeholder="Paste a map code"></textarea>
 <div class="row"><button id="imp">Import</button><button id="copy">Copy code</button><span id="msg" role="status"></span></div>
 </section>
-<section data-page="shop" hidden><h2>Shop</h2><p id="wallet"></p><div id="shop" class="grid"></div></section>
+<section data-page="shop" hidden><h2>Shop</h2><p id="wallet"></p><div class="row" id="shoptabs"><button data-tab="hat">Hats</button><button data-tab="face">Face</button><button data-tab="back">Back</button><button data-tab="mine">Owned</button></div><p id="noitems" hidden>Nothing here yet.</p><div id="shop" class="grid"></div></section>
 <section data-page="settings" hidden>
 <h2>Appearance</h2><div class="row" id="themes"><button data-theme-pick="system">Match device</button><button data-theme-pick="light">Light</button><button data-theme-pick="dark">Dark</button></div>
-<h2>Your player</h2><div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="12"><label for="color">Colour</label><input type="color" id="color" value="#8b5cf6"></div>
+<h2>Your player</h2><div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="12"><label for="color">Top</label><input type="color" id="color" value="#8b5cf6"><label for="legsc">Legs</label><input type="color" id="legsc"><label for="skinc">Head and hands</label><input type="color" id="skinc"></div>
 <h2>Account</h2><p id="noacct">Sign-in is loading.</p>
 <div id="account" hidden>
 <div class="row" id="signedout"><button id="google">Continue with Google</button><button id="emailopen">Use email</button></div>
@@ -132,8 +132,8 @@ body{margin:0}
 <div class="row" id="signedin" hidden><span id="whoami"></span><button id="verified" hidden>I have verified</button><button id="out">Log out</button></div>
 <p id="authmsg" role="status"></p>
 </div>
-<div id="adminwrap" hidden><h2>Admin</h2><p>Name a custom item, pick its shape and colour, then press Give item next to a player.</p>
-<div class="row"><input id="giftname" maxlength="20" placeholder="Item name" aria-label="Item name" size="12"><select id="giftshape" aria-label="Shape"><option value="star">Star</option><option value="crown">Crown</option><option value="halo">Halo</option><option value="horns">Horns</option><option value="tophat">Top hat</option><option value="cap">Cap</option></select><input type="color" id="giftcolour" value="#22e5ff" aria-label="Item colour"><button id="refresh">Refresh players</button></div><div id="people"></div></div>
+<div id="adminwrap" hidden><h2>Admin</h2><p id="ownerhint" hidden>You are the owner. Only you can make or remove admins.</p><p>Name a custom item, pick its shape and colour, then press Give item next to a player.</p>
+<div class="row"><input id="giftname" maxlength="20" placeholder="Item name" aria-label="Item name" size="12"><select id="giftshape" aria-label="Shape"><option value="cap">Cap</option><option value="beanie">Beanie</option><option value="tophat">Top hat</option><option value="headphones">Headphones</option><option value="horns">Horns</option><option value="mohawk">Mohawk</option><option value="bow">Bow</option><option value="flower">Flower</option><option value="antenna">Antennae</option><option value="santa">Winter hat</option><option value="propeller">Propeller hat</option><option value="wizard">Wizard hat</option><option value="halo">Halo</option><option value="crown">Crown</option><option value="glasses">Glasses</option><option value="shades">Shades</option><option value="visor">Visor</option><option value="moustache">Moustache</option><option value="eyepatch">Eyepatch</option><option value="mask">Mask</option><option value="cape">Cape</option><option value="wings">Wings</option><option value="jetpack">Jetpack</option><option value="backpack">Backpack</option><option value="sword">Back sword</option><option value="tail">Tail</option><option value="scarf">Scarf</option><option value="star">Star</option></select><input type="color" id="giftcolour" value="#22e5ff" aria-label="Item colour"><button id="refresh">Refresh players</button></div><div id="people"></div></div>
 </section>
 </div></main>
 </div>
@@ -231,38 +231,87 @@ function draw(){
 }
 
 /* ---------- character (original little robot) ---------- */
-const dark=new THREE.MeshLambertMaterial({color:'#1d2a3a'}),bulb=new THREE.MeshBasicMaterial({color:'#ffd21f'});
+/* blocky robot player: head, body, two arms, two legs */
+const DEFAULTS={skin:'#cfd6e4',legs:'#2b3350'};
+const lam=c=>new THREE.MeshLambertMaterial({color:c});
+const dark=lam('#161a26'),glow=new THREE.MeshBasicMaterial({color:'#7ff7ff'});
 function robot(colour){
- const g=new THREE.Group(),skin=new THREE.MeshLambertMaterial({color:colour});
- const part=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
- part(new THREE.CylinderGeometry(.25,.33,.6,14),skin,0,.65,0);
- part(new THREE.SphereGeometry(.34,18,14),skin,0,1.27,0);
- part(new THREE.BoxGeometry(.42,.16,.14),dark,0,1.3,.27);
- part(new THREE.CylinderGeometry(.02,.02,.2),dark,0,1.68,0);
- part(new THREE.SphereGeometry(.07),bulb,0,1.8,0);
- g.userData={skin,feet:[-.15,.15].map(x=>part(new THREE.BoxGeometry(.18,.35,.26),dark,x,.18,0))};
+ const g=new THREE.Group(),shirt=lam(colour),skin=lam(DEFAULTS.skin),legs=lam(DEFAULTS.legs);
+ const box=(p,m,w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o};
+ const limb=(x,y)=>{const p=new THREE.Group();p.position.set(x,y,0);g.add(p);return p};
+ const limbs=[];
+ [-.14,.14].forEach(x=>{const p=limb(x,.62);box(p,legs,.25,.62,.28,0,-.31,0);limbs.push(p)});
+ box(g,shirt,.56,.62,.32,0,.93,0);
+ box(g,dark,.16,.16,.02,0,1,.17);box(g,glow,.07,.07,.02,0,1,.185);
+ [-.39,.39].forEach(x=>{const p=limb(x,1.22);box(p,shirt,.2,.24,.24,0,-.1,0);box(p,skin,.18,.4,.22,0,-.42,0);limbs.push(p)});
+ box(g,skin,.54,.46,.46,0,1.49,0);
+ box(g,dark,.42,.24,.02,0,1.5,.235);
+ [-.1,.1].forEach(x=>box(g,glow,.08,.11,.02,x,1.52,.25));
+ box(g,glow,.14,.025,.02,0,1.42,.25);
+ g.userData={colour:shirt,skin,legs,limbs,worn:[]};
  return g
 }
-function setHat(g,wear){
- if(g.userData.hat){g.remove(g.userData.hat);g.userData.hat=null}
- if(!wear)return;
- const h=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:wear.colour,emissive:wear.colour,emissiveIntensity:.25});
- const add=(geo,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);h.add(o);return o};
- const k=wear.shape;
- if(k==='cap'){add(new THREE.CylinderGeometry(.24,.31,.18,16),0,1.56,0);add(new THREE.BoxGeometry(.3,.05,.25),0,1.49,.33)}
- if(k==='tophat'){add(new THREE.CylinderGeometry(.38,.38,.05,18),0,1.55,0);add(new THREE.CylinderGeometry(.23,.23,.4,18),0,1.76,0)}
- if(k==='horns')[-1,1].forEach(i=>add(new THREE.ConeGeometry(.09,.32,10),i*.24,1.62,0).rotation.z=-i*.6);
- if(k==='halo')add(new THREE.TorusGeometry(.28,.045,8,24),0,1.98,0).rotation.x=Math.PI/2;
- if(k==='crown'){add(new THREE.CylinderGeometry(.26,.26,.12,16),0,1.58,0);for(let i=0;i<5;i++){const a=i*Math.PI*.4;add(new THREE.ConeGeometry(.07,.2,6),Math.sin(a)*.2,1.73,Math.cos(a)*.2)}}
- if(k==='star')add(new THREE.OctahedronGeometry(.22),0,2.08,0);
- g.add(h);g.userData.hat=h
+function walk(g,t,amount){g.userData.limbs.forEach((l,i)=>l.rotation.x=Math.sin(t*11+((i===1||i===2)?Math.PI:0))*.7*amount)}
+/* each cosmetic is built from simple shapes */
+function item(shape,colour){
+ const h=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:colour,emissive:colour,emissiveIntensity:.2,side:THREE.DoubleSide});
+ const white=lam('#f7f8fc');
+ const add=(geo,x,y,z,mat)=>{const o=new THREE.Mesh(geo,mat||m);o.position.set(x,y,z);h.add(o);return o};
+ const B=(w,hh,d,x,y,z,mat)=>add(new THREE.BoxGeometry(w,hh,d),x,y,z,mat),C=(a,b,hh,x,y,z,mat,n)=>add(new THREE.CylinderGeometry(a,b,hh,n||18),x,y,z,mat),
+  K=(r,hh,x,y,z,mat,n)=>add(new THREE.ConeGeometry(r,hh,n||14),x,y,z,mat),S=(r,x,y,z,mat)=>add(new THREE.SphereGeometry(r,14,10),x,y,z,mat),
+  T=(r,t,x,y,z,mat,arc)=>add(new THREE.TorusGeometry(r,t,8,24,arc||Math.PI*2),x,y,z,mat);
+ const two=f=>[-1,1].forEach(f);
+ switch(shape){
+ case'cap':C(.27,.32,.18,0,1.8,0);B(.34,.05,.26,0,1.73,.36);break;
+ case'beanie':C(.2,.33,.26,0,1.82,0);C(.34,.34,.08,0,1.73,0,white);S(.09,0,2.01,0,white);break;
+ case'tophat':C(.4,.4,.05,0,1.74,0);C(.25,.25,.42,0,1.96,0);C(.255,.255,.08,0,1.82,0,white);break;
+ case'headphones':T(.31,.035,0,1.56,0,m,Math.PI);two(i=>B(.1,.22,.2,i*.31,1.5,0));break;
+ case'horns':two(i=>K(.09,.32,i*.24,1.84,0).rotation.z=-i*.6);break;
+ case'mohawk':for(let i=0;i<5;i++)K(.07,.24,0,1.83-Math.abs(i-2)*.02,.18-i*.09);break;
+ case'bow':two(i=>K(.11,.22,i*.13,1.8,0).rotation.z=i*Math.PI/2);S(.06,0,1.8,0);break;
+ case'flower':for(let i=0;i<6;i++){const a=i*Math.PI/3;S(.07,.16+Math.cos(a)*.1,1.78,Math.sin(a)*.1)}S(.06,.16,1.8,0,white);break;
+ case'antenna':two(i=>{const r=C(.015,.015,.3,i*.14,1.86,0,dark);r.rotation.z=-i*.35;S(.07,i*.2,2.02,0)});break;
+ case'santa':C(.34,.34,.1,0,1.76,0,white);const c=K(.29,.48,.05,2,0);c.rotation.z=-.3;S(.09,.17,2.22,0,white);break;
+ case'propeller':C(.18,.31,.16,0,1.79,0);C(.02,.02,.14,0,1.93,0,dark);B(.55,.02,.09,0,2,0,white);S(.045,0,2.01,0);break;
+ case'wizard':C(.46,.46,.04,0,1.74,0);K(.28,.7,0,2.1,0);S(.05,.1,1.95,.22,white);break;
+ case'halo':T(.28,.045,0,2.06,0).rotation.x=Math.PI/2;break;
+ case'crown':C(.28,.28,.12,0,1.78,0);for(let i=0;i<5;i++){const a=i*Math.PI*.4;K(.07,.2,Math.sin(a)*.22,1.93,Math.cos(a)*.22,m,6)}break;
+ case'star':add(new THREE.OctahedronGeometry(.2),0,2.12,0);break;
+ case'glasses':two(i=>T(.085,.018,i*.11,1.52,.28));B(.06,.02,.02,0,1.53,.28);break;
+ case'shades':two(i=>B(.18,.12,.03,i*.11,1.52,.28));B(.5,.03,.02,0,1.57,.28);break;
+ case'visor':B(.5,.14,.08,0,1.52,.27);two(i=>B(.04,.1,.3,i*.29,1.52,.12));break;
+ case'moustache':two(i=>B(.15,.055,.05,i*.08,1.39,.28).rotation.z=i*.35);break;
+ case'eyepatch':B(.15,.15,.03,.11,1.52,.28);B(.56,.025,.02,0,1.6,.27).rotation.z=.12;break;
+ case'mask':B(.46,.18,.06,0,1.37,.26);break;
+ case'cape':B(.58,.86,.03,0,.78,-.27).rotation.x=.18;B(.5,.06,.1,0,1.2,-.18);break;
+ case'wings':two(i=>{for(let f=0;f<4;f++){const w=B(.62-f*.1,.13,.03,i*(.46-f*.04),1.2-f*.15,-.22);w.rotation.z=i*(.45-f*.2);w.rotation.y=i*.3}});break;
+ case'jetpack':two(i=>{C(.11,.11,.5,i*.13,.94,-.29);K(.11,.12,i*.13,1.25,-.29);K(.08,.2,i*.13,.6,-.29,lam('#ffb020')).rotation.x=Math.PI});break;
+ case'backpack':B(.44,.46,.18,0,.94,-.26);B(.3,.18,.06,0,.84,-.37,white);break;
+ case'sword':{const g2=new THREE.Group();g2.position.set(0,1,-.22);g2.rotation.z=.7;h.add(g2);[[.09,.78,.03,0,-.12,m],[.28,.06,.06,0,.3,dark],[.06,.22,.06,0,.44,lam('#8a5a2b')]].forEach(a=>{const o=new THREE.Mesh(new THREE.BoxGeometry(a[0],a[1],a[2]),a[5]);o.position.set(a[3],a[4],0);g2.add(o)});break}
+ case'tail':for(let i=0;i<5;i++)S(.11-i*.008,0,.66+i*i*.025,-.22-i*.11,i===4?white:m);break;
+ case'scarf':B(.6,.12,.38,0,1.23,0);B(.14,.34,.05,.14,1.04,.2);break;
+ }
+ return h
 }
-const hero=robot('#8b5cf6'),skin=hero.userData.skin,feet=hero.userData.feet;
+const SLOTS=['hat','face','back'];
+function dressUp(g,wear){
+ const u=g.userData;u.worn.forEach(o=>g.remove(o));u.worn=[];
+ SLOTS.forEach(k=>{const w=wear&&wear[k];if(w){const o=item(w.shape,w.colour);g.add(o);u.worn.push(o)}});
+ u.skin.color.set(wear&&wear.skin||DEFAULTS.skin);u.legs.color.set(wear&&wear.legs||DEFAULTS.legs)
+}
+const hero=robot('#8b5cf6');
 scene.add(hero);hero.visible=false;
 const colorIn=$('color');
 try{colorIn.value=localStorage.getItem('blockyard-colour')||colorIn.value}catch(e){}
-skin.color.set(colorIn.value);
-colorIn.oninput=()=>{skin.color.set(colorIn.value);try{localStorage.setItem('blockyard-colour',colorIn.value)}catch(e){}};
+hero.userData.colour.color.set(colorIn.value);
+const look={...DEFAULTS};
+try{Object.assign(look,JSON.parse(localStorage.getItem('blockyard-look'))||{})}catch(e){}
+for(const [id,key] of [['skinc','skin'],['legsc','legs']]){
+ if(!/^#[0-9a-f]{6}$/i.test(look[key]))look[key]=DEFAULTS[key];
+ $(id).value=look[key];hero.userData[key].color.set(look[key]);
+ $(id).oninput=()=>{look[key]=$(id).value;hero.userData[key].color.set(look[key]);try{localStorage.setItem('blockyard-look',JSON.stringify(look))}catch(e){}}
+}
+colorIn.oninput=()=>{hero.userData.colour.color.set(colorIn.value);try{localStorage.setItem('blockyard-colour',colorIn.value)}catch(e){}};
 
 /* ---------- screens ---------- */
 let yaw=.7,pitch=.8,dist=30,focus=new THREE.Vector3(16,1,16),tool=1,testing=false,isSample=false;
@@ -438,7 +487,7 @@ function step(dt){
   if(t===GOAL&&coins===total)win=true});
  if(changed)draw();
  if(l>.1)hero.rotation.y=Math.atan2(P.vx,P.vz);
- feet.forEach((f,i)=>f.position.z=l>.1&&P.on?Math.sin(time*14+i*Math.PI)*.16:0);
+ walk(hero,time,l>.1&&P.on?1:0);
  $('score').textContent='Coins '+coins+'/'+total+' · '+time.toFixed(1)+'s · Falls '+deaths;
  if(win){done=true;announce(time);reward(coins);const w=$('win');w.hidden=false;const h=document.createElement('h2');h.textContent='You win!';const p=document.createElement('p');p.textContent=time.toFixed(1)+' seconds, '+deaths+' falls';
   w.replaceChildren(h,p,btn('Play again',play,'go'),' ',btn(testing?'Back to building':'Menu',()=>testing?edit(false):menu()))}
@@ -540,17 +589,17 @@ function tag(text){
  const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');
  g.font='bold 34px sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=7;g.strokeStyle='#000';g.fillStyle='#fff';
  g.strokeText(text,128,32);g.fillText(text,128,32);
- const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(2.4,.6,1);s.position.y=2.2;return s
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(2.4,.6,1);s.position.y=2.55;return s
 }
 function upsert(id,p){
  let o=net.others.get(id);
  if(!o){o={mesh:robot(cleanColour(p.colour)),name:cleanName(p.name),colour:cleanColour(p.colour)};o.mesh.add(tag(o.name));o.mesh.position.set(num(p.x),num(p.y),num(p.z));scene.add(o.mesh);net.others.set(id,o)}
- const w=cleanWear(p.wear),ws=JSON.stringify(w);if(ws!==o.wear){o.wear=ws;setHat(o.mesh,w)}
+ const w=cleanWear(p.wear),ws=JSON.stringify(w);if(ws!==o.wear){o.wear=ws;dressUp(o.mesh,w)}
  o.x=num(p.x);o.y=num(p.y);o.z=num(p.z);o.r=Number.isFinite(p.r)?p.r:0;who()
 }
 function drop(id){const o=net&&net.others.get(id);if(!o)return;scene.remove(o.mesh);net.others.delete(id);toast(o.name+' left');who()}
 function who(){const e=$('who');if(e&&net)e.textContent='Room '+net.code+' · '+(net.others.size+1)+' playing'}
-const me=()=>({x:P.x,y:P.y,z:P.z,r:hero.rotation.y,wear:profile.wearing});
+const me=()=>({x:P.x,y:P.y,z:P.z,r:hero.rotation.y,wear:{...profile.wearing,...look}});
 const send=(c,d)=>{if(c&&c.open)try{c.send(d)}catch(e){}};
 function announce(t){
  if(!net)return;
@@ -662,7 +711,8 @@ const invite=location.hash.match(/room=([A-Z0-9]{5})/i);
 if(invite){$('room').value=invite[1].toUpperCase();say('You have an invite. Add a nickname and press Join.')}
 function animateOthers(){
  if(!net)return;
- net.others.forEach(o=>{o.mesh.position.x+=(o.x-o.mesh.position.x)*.3;o.mesh.position.y+=(o.y-o.mesh.position.y)*.3;o.mesh.position.z+=(o.z-o.mesh.position.z)*.3;o.mesh.rotation.y=o.r})
+ net.others.forEach(o=>{o.mesh.position.x+=(o.x-o.mesh.position.x)*.3;o.mesh.position.y+=(o.y-o.mesh.position.y)*.3;o.mesh.position.z+=(o.z-o.mesh.position.z)*.3;o.mesh.rotation.y=o.r;
+  const d=Math.hypot(o.x-o.mesh.position.x,o.z-o.mesh.position.z);walk(o.mesh,performance.now()/1000,d>.04?1:0)})
 }
 
 /* ---------- chat (inside a room only; the host relays) ---------- */
@@ -694,17 +744,27 @@ $('say').onfocus=()=>{keys={}};
 
 /* ---------- accounts, shop, admin and lobbies ---------- */
 const ADMIN='jt2279474@gmail.com'; /* the real check is in firestore.rules */
-const SHOP={cap:['Cap','#e23b3b',20],tophat:['Top hat','#3a4050',50],horns:['Horns','#ff5a36',80],halo:['Halo','#ffe56b',120],crown:['Crown','#ffc61a',250]};
-const SHAPES=['cap','tophat','horns','halo','crown','star'];
-let db=null,auth=null,user=null,banned=false,profile={coins:0,owned:[],wearing:null},gifts=[],unwatch=[],lastReward=0,isAdmin=false;
-const cleanWear=w=>w&&SHAPES.includes(w.shape)?{shape:w.shape,colour:cleanColour(w.colour)}:null;
+/* id: name, shape, colour, price. Prices are repeated in firestore.rules */
+const SHOP={"cap":["Red cap","cap","#e23b3b",20],"cap_blue":["Blue cap","cap","#2f7dff",20],"cap_black":["Black cap","cap","#22252e",25],"beanie_green":["Green beanie","beanie","#2fae62",25],"beanie_pink":["Pink beanie","beanie","#ff6fb5",25],"beanie_grey":["Grey beanie","beanie","#8b93a3",20],"tophat":["Black top hat","tophat","#3a4050",50],"tophat_purple":["Purple top hat","tophat","#7b3fe4",70],"phones_red":["Red headphones","headphones","#ff4b4b",60],"phones_white":["White headphones","headphones","#f4f6fb",60],"phones_lime":["Lime headphones","headphones","#9be22d",70],"horns":["Orange horns","horns","#ff5a36",80],"horns_ice":["Ice horns","horns","#bfe9ff",90],"mohawk_pink":["Pink mohawk","mohawk","#ff3ea5",70],"mohawk_aqua":["Aqua mohawk","mohawk","#1fd6c9",70],"bow_red":["Red bow","bow","#e8344e",35],"bow_lilac":["Lilac bow","bow","#b794ff",35],"flower_yellow":["Yellow flower","flower","#ffd21f",30],"flower_coral":["Coral flower","flower","#ff7d6b",30],"antenna_green":["Green antennae","antenna","#5cff7a",45],"santa_red":["Red winter hat","santa","#d92b2b",60],"santa_blue":["Blue winter hat","santa","#2a62d9",60],"prop_orange":["Orange propeller hat","propeller","#ff8a1a",90],"wizard_purple":["Purple wizard hat","wizard","#6a35d6",110],"wizard_navy":["Navy wizard hat","wizard","#22398f",110],"halo":["Gold halo","halo","#ffe56b",120],"halo_aqua":["Aqua halo","halo","#6bf3ff",140],"crown":["Gold crown","crown","#ffc61a",250],"crown_silver":["Silver crown","crown","#d5dcea",200],"crown_ruby":["Ruby crown","crown","#ff2e63",300],"glasses_black":["Black glasses","glasses","#15171d",30],"glasses_red":["Red glasses","glasses","#e23b3b",30],"shades_black":["Black shades","shades","#0c0d11",50],"shades_gold":["Gold shades","shades","#d9a400",90],"visor_cyan":["Cyan visor","visor","#22e5ff",80],"visor_pink":["Pink visor","visor","#ff4fd8",80],"tache_brown":["Brown moustache","moustache","#6b3f22",35],"tache_white":["White moustache","moustache","#f1f1f1",35],"patch_black":["Black eyepatch","eyepatch","#17181d",40],"mask_blue":["Blue mask","mask","#3577e5",45],"mask_black":["Black mask","mask","#1b1d24",45],"cape_red":["Red cape","cape","#d62f3f",100],"cape_blue":["Blue cape","cape","#2457d6",100],"cape_black":["Black cape","cape","#1b1d27",120],"cape_gold":["Gold cape","cape","#e8b112",220],"wings_white":["White wings","wings","#f5f8ff",200],"wings_black":["Black wings","wings","#262936",220],"wings_fire":["Fire wings","wings","#ff6a1f",350],"jet_silver":["Silver jetpack","jetpack","#b9c2d3",180],"jet_red":["Red jetpack","jetpack","#e2453b",180],"pack_green":["Green backpack","backpack","#3c9d55",45],"pack_orange":["Orange backpack","backpack","#f08a24",45],"sword_steel":["Steel back sword","sword","#cfd8e8",130],"sword_emerald":["Emerald back sword","sword","#2ee08a",170],"tail_orange":["Orange tail","tail","#ff8c2b",90],"tail_grey":["Grey tail","tail","#9aa1b0",90],"scarf_red":["Red scarf","scarf","#d9363e",40],"scarf_teal":["Teal scarf","scarf","#1aa7a1",40]};
+/* shape: slot, name */
+const KINDS={"cap":["hat","Cap"],"beanie":["hat","Beanie"],"tophat":["hat","Top hat"],"headphones":["hat","Headphones"],"horns":["hat","Horns"],"mohawk":["hat","Mohawk"],"bow":["hat","Bow"],"flower":["hat","Flower"],"antenna":["hat","Antennae"],"santa":["hat","Winter hat"],"propeller":["hat","Propeller hat"],"wizard":["hat","Wizard hat"],"halo":["hat","Halo"],"crown":["hat","Crown"],"glasses":["face","Glasses"],"shades":["face","Shades"],"visor":["face","Visor"],"moustache":["face","Moustache"],"eyepatch":["face","Eyepatch"],"mask":["face","Mask"],"cape":["back","Cape"],"wings":["back","Wings"],"jetpack":["back","Jetpack"],"backpack":["back","Backpack"],"sword":["back","Back sword"],"tail":["back","Tail"],"scarf":["back","Scarf"],"star":["hat","Star"]};
+let db=null,auth=null,user=null,banned=false,profile={coins:0,owned:[],wearing:{}},gifts=[],unwatch=[],lastReward=0,isAdmin=false,isOwner=false;
+const isShape=k=>Object.prototype.hasOwnProperty.call(KINDS,k);
+function cleanWear(w){
+ const out={};if(!w||typeof w!=='object')return out;
+ const list=w.shape?[w]:SLOTS.map(k=>w[k]); /* w.shape: saved before there were slots */
+ for(const i of list)if(i&&isShape(i.shape))out[KINDS[i.shape][0]]={shape:i.shape,colour:cleanColour(i.colour)};
+ for(const k of ['skin','legs'])if(/^#[0-9a-f]{6}$/i.test(w[k]))out[k]=w[k];
+ return out
+}
 const note=t=>$('authmsg').textContent=t;
 function loadGuest(){
  let p={};try{p=JSON.parse(localStorage.getItem('blockyard-profile'))||{}}catch(e){}
  profile={coins:+p.coins||0,owned:Array.isArray(p.owned)?p.owned:[],wearing:cleanWear(p.wearing)};dress()
 }
-function dress(){setHat(hero,profile.wearing);showShop()}
+function dress(){dressUp(hero,{...profile.wearing,...look});showShop()}
 function saveProfile(changes){
+ if(changes.wearing)changes.wearing=cleanWear(changes.wearing);
  if(user&&db)return db.doc('users/'+user.uid).update(changes).catch(()=>toast('That did not save. Try again.'));
  Object.assign(profile,changes);try{localStorage.setItem('blockyard-profile',JSON.stringify(profile))}catch(e){}dress()
 }
@@ -712,21 +772,44 @@ function reward(found){
  if(Date.now()-lastReward<60000||testing)return;lastReward=Date.now();
  const n=Math.min(15,5+found);saveProfile({coins:profile.coins+n});toast('+'+n+' coins for winning')
 }
+/* pictures of each item on the player, drawn once */
+let snap=null;const pics={};
+function picture(shape,colour){
+ const key=shape+colour;if(pics[key])return pics[key];
+ if(!snap){
+  const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(220,220);
+  const sc=new THREE.Scene(),ca=new THREE.PerspectiveCamera(32,1,.1,20),li=new THREE.DirectionalLight(0xffffff,.5);li.position.set(2,4,3);
+  const doll=robot('#8b5cf6');sc.add(new THREE.HemisphereLight(0xffffff,0x667788,.85),li,doll);snap={r,sc,ca,doll}
+ }
+ const {r,sc,ca,doll}=snap,slot=KINDS[shape][0];
+ dressUp(doll,{[slot]:{shape,colour}});
+ doll.rotation.y=slot==='back'?Math.PI-.6:.45;
+ if(slot==='back'){ca.position.set(0,1.5,3.9);ca.lookAt(0,1.05,0)}else{ca.position.set(0,1.95,2.5);ca.lookAt(0,1.68,0)}
+ r.render(sc,ca);return pics[key]=r.domElement.toDataURL()
+}
+let tab='hat',drawn='';
 function showShop(){
  $('wallet').textContent='You have '+profile.coins+' coins. Win games to earn more (once a minute).';
- const rows=Object.entries(SHOP).map(([id,[name,colour,price]])=>({name,shape:id,colour,price,have:profile.owned.includes(id),id}))
-  .concat(gifts.map(g=>({...g,have:true,gift:true})));
+ if(document.querySelector('section[data-page="shop"]').hidden)return;
+ const rows=Object.entries(SHOP).map(([id,[name,shape,colour,price]])=>({id,name,shape,colour,price,have:profile.owned.includes(id)}))
+  .concat(gifts.map(g=>({...g,have:true,gift:true})))
+  .filter(r=>tab==='mine'?r.have:KINDS[r.shape][0]===tab);
+ const key=JSON.stringify([tab,rows.map(r=>[r.id,r.have]),profile.wearing]);
+ if(key===drawn)return;drawn=key;
+ document.querySelectorAll('#shoptabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+ $('noitems').hidden=!!rows.length;
  $('shop').replaceChildren(...rows.map(r=>{
-  const on=profile.wearing&&profile.wearing.shape===r.shape&&profile.wearing.colour===r.colour;
+  const slot=KINDS[r.shape][0],w=profile.wearing[slot],on=w&&w.shape===r.shape&&w.colour===r.colour;
   const d=document.createElement('div');d.className='card';
-  const sw=document.createElement('span');sw.className='plus';sw.style.color=r.colour;sw.textContent={cap:'🧢',tophat:'🎩',horns:'▲▲',halo:'◯',crown:'♛',star:'★'}[r.shape];
+  const img=new Image();img.alt='';img.src=picture(r.shape,r.colour);
   const b=document.createElement('b');b.textContent=r.name+(r.gift?' (gift)':'');
-  d.append(sw,b,btn(r.have?(on?'Take off':'Wear'):'Buy · '+r.price,()=>{
-   if(r.have)saveProfile({wearing:on?null:{shape:r.shape,colour:r.colour}});
+  d.append(img,b,btn(r.have?(on?'Take off':'Wear'):'Buy · '+r.price,()=>{
+   if(r.have)saveProfile({wearing:{...profile.wearing,[slot]:on?null:{shape:r.shape,colour:r.colour}}});
    else if(profile.coins<r.price)toast('Not enough coins yet');
-   else saveProfile({coins:profile.coins-r.price,owned:[...profile.owned,r.id]})},r.have?'':'go'));
+   else saveProfile({coins:profile.coins-r.price,owned:[...profile.owned,r.id]})},r.have?(on?'on':''):'go'));
   return d}))
 }
+document.querySelectorAll('#shoptabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;showShop()});
 /* online play needs a verified, unbanned account once Firebase is set up */
 function mayPlayOnline(){
  if(!db)return true;
@@ -763,34 +846,39 @@ function advertise(n,game){
 
 /* admin panel: the database rules only let the admin account write these */
 function showAdmin(){
- $('adminwrap').hidden=!isAdmin;if(!isAdmin)return;
- Promise.all([db.collection('users').limit(200).get(),db.collection('bans').get()]).then(([people,bans])=>{
-  const out=new Set(bans.docs.map(d=>d.id));
+ $('adminwrap').hidden=!isAdmin;if(!isAdmin){$('people').replaceChildren();return}
+ $('ownerhint').hidden=!isOwner;
+ Promise.all([db.collection('users').limit(200).get(),db.collection('bans').get(),db.collection('admins').get()]).then(([people,bans,admins])=>{
+  if(!isAdmin)return;
+  const out=new Set(bans.docs.map(d=>d.id)),staff=new Set(admins.docs.map(d=>d.id));
   $('people').replaceChildren(...people.docs.map(p=>{
    const id=p.id,d=document.createElement('div');d.className='map';const b=document.createElement('b');
-   b.textContent=String(p.data().nick||'Player').slice(0,14)+' #'+id.slice(0,5)+(out.has(id)?' (banned)':'');
+   const self=user&&id===user.uid;
+   b.textContent=String(p.data().nick||'Player').slice(0,14)+' #'+id.slice(0,5)+(self?' (you)':staff.has(id)?' (admin)':'')+(out.has(id)?' (banned)':'');
    const done=t=>()=>{toast(t);showAdmin()},no=()=>toast('Not allowed. Check your database rules.');
+   /* second tap to confirm */
+   const sure=(label,fn)=>btn(label,x=>{if(x.dataset.sure)fn();else{x.dataset.sure=1;x.textContent='Tap again: '+label.toLowerCase()}});
    d.append(b,btn('Give item',()=>{
-     const item={id:'g'+Date.now(),name:$('giftname').value.trim().slice(0,20)||'Custom item',shape:$('giftshape').value,colour:$('giftcolour').value};
-     db.doc('grants/'+id).set({items:firebase.firestore.FieldValue.arrayUnion(item)},{merge:true}).then(done('Item given'),no)}),
-    btn(out.has(id)?'Unban':'Ban',x=>{
-     if(out.has(id))db.doc('bans/'+id).delete().then(done('Unbanned'),no);
-     else if(x.dataset.sure)db.doc('bans/'+id).set({at:Date.now()}).then(done('Banned'),no);
-     else{x.dataset.sure=1;x.textContent='Tap again to ban'}}));
+     const gift={id:'g'+Date.now(),name:$('giftname').value.trim().slice(0,20)||'Custom item',shape:$('giftshape').value,colour:$('giftcolour').value};
+     db.doc('grants/'+id).set({items:firebase.firestore.FieldValue.arrayUnion(gift)},{merge:true}).then(done('Item given'),no)}));
+   if(isOwner&&!self)d.append(staff.has(id)?sure('Remove admin',()=>db.doc('admins/'+id).delete().then(done('Admin removed'),no))
+     :sure('Make admin',()=>db.doc('admins/'+id).set({at:Date.now()}).then(done('Admin added'),no)));
+   if(!self&&out.has(id))d.append(btn('Unban',()=>db.doc('bans/'+id).delete().then(done('Unbanned'),no)));
+   else if(!self&&(isOwner||!staff.has(id)))d.append(sure('Ban',()=>db.doc('bans/'+id).set({at:Date.now()}).then(done('Banned'),no)));
    return d}))
  }).catch(()=>note('Admin list did not load. Check your database rules.'))
 }
 $('refresh').onclick=showAdmin;
 
 function signedIn(u){
- unwatch.forEach(f=>f());unwatch=[];user=u;banned=false;gifts=[];isAdmin=false;
+ unwatch.forEach(f=>f());unwatch=[];user=u;banned=false;gifts=[];isAdmin=false;isOwner=false;
  if(net)leave(),menu();
  $('signedout').hidden=!!u;$('signedin').hidden=!u;$('verified').hidden=!u||u.emailVerified;
  $('whoami').textContent=u?'Signed in as '+u.email:'';
  if(u){$('emailform').hidden=true;$('pass').value=''}
  if(!u){loadGuest();showAdmin();watchLobbies();return}
  const ref=db.doc('users/'+u.uid),oops=()=>note('Could not load your account. Check your database rules.');
- ref.get().then(s=>s.exists||ref.set({nick:myName(),coins:0,owned:[],wearing:null})).then(()=>{
+ ref.get().then(s=>s.exists||ref.set({nick:myName(),coins:0,owned:[],wearing:{}})).then(()=>{
   if(user!==u)return;
   unwatch.push(ref.onSnapshot(s=>{const d=s.data()||{};profile={coins:+d.coins||0,owned:d.owned||[],wearing:cleanWear(d.wearing)};
    if(!nick.value&&d.nick){nick.value=d.nick;showMe()}dress()},oops))
@@ -798,8 +886,11 @@ function signedIn(u){
  unwatch.push(db.doc('bans/'+u.uid).onSnapshot(s=>{if(banned===s.exists)return;banned=s.exists;
   note(banned?'This account is banned from online play.':'');if(banned)ban();watchLobbies()},()=>{}));
  unwatch.push(db.doc('grants/'+u.uid).onSnapshot(s=>{
-  gifts=((s.data()||{}).items||[]).filter(g=>SHAPES.includes(g.shape)).map(g=>({id:String(g.id),name:String(g.name).slice(0,20),shape:g.shape,colour:cleanColour(g.colour)}));showShop()},()=>{}));
- isAdmin=u.emailVerified&&String(u.email).toLowerCase()===ADMIN;showAdmin();watchLobbies()
+  gifts=((s.data()||{}).items||[]).filter(g=>isShape(g.shape)).map(g=>({id:String(g.id),name:String(g.name).slice(0,20),shape:g.shape,colour:cleanColour(g.colour)}));showShop()},()=>{}));
+ isOwner=u.emailVerified&&String(u.email).toLowerCase()===ADMIN;isAdmin=isOwner;showAdmin();watchLobbies();
+ /* the owner is listed too, so other admins cannot ban them */
+ if(isOwner)db.doc('admins/'+u.uid).set({owner:true}).catch(()=>{});
+ else unwatch.push(db.doc('admins/'+u.uid).onSnapshot(s=>{const now=u.emailVerified&&s.exists;if(now!==isAdmin){isAdmin=now;showAdmin()}},()=>{}));
 }
 (()=>{
  if(!window.FIREBASE_CONFIG||!window.firebase)return;
@@ -826,7 +917,8 @@ if(!db)loadGuest();
 function show(page){
  document.querySelectorAll('#pages section').forEach(e=>e.hidden=e.dataset.page!==page);
  document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.page===page;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
- $('search').value='';filter();$('pages').scrollTop=0
+ $('search').value='';filter();$('pages').scrollTop=0;
+ if(page==='shop')showShop()
 }
 function filter(){
  const q=$('search').value.trim().toLowerCase();
