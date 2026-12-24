@@ -9,9 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
 /* layout: full-screen 3D view; menu sheet over it; HUD pinned to the edges */
-:root{--sky:#9fd8f5;--panel:#fffdf7;--ink:#1d2a3a;--mut:#5d6b7d;--acc:#ff7a1a;--line:#d8dee8}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky:#17233b;--panel:#202b40;--ink:#eef3fb;--mut:#a9b5c9;--line:#3a4763;color-scheme:dark}}
-:root[data-theme="dark"]{--sky:#17233b;--panel:#202b40;--ink:#eef3fb;--mut:#a9b5c9;--line:#3a4763;color-scheme:dark}
+:root{--sky:#9fd8f5;--bg:#f3f4f7;--card:#e2e5ec;--panel:#ffffff;--ink:#1d2330;--mut:#596275;--acc:#ff7a1a;--line:#d5d9e2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky:#17233b;--bg:#121215;--card:#232329;--panel:#232329;--ink:#f5f6f8;--mut:#b9bcc6;--line:#3a3a44;color-scheme:dark}}
+:root[data-theme="dark"]{--sky:#17233b;--bg:#121215;--card:#232329;--panel:#232329;--ink:#f5f6f8;--mut:#b9bcc6;--line:#3a3a44;color-scheme:dark}
 html,body{height:100%;overflow:hidden}
 body{background:var(--sky);color:var(--ink);font:600 15px Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 #app{position:relative;height:100%;overflow:hidden}
@@ -44,15 +44,14 @@ p{color:var(--mut)}
 *{-webkit-tap-highlight-color:transparent}
 body{margin:0}
 [hidden]{display:none!important}
-#menu{background:#121215;color:#f5f6f8;color-scheme:dark;--panel:#232329;--ink:#f5f6f8;--line:#3a3a44;--mut:#b9bcc6}
-#detail{--panel:#232329;--ink:#f5f6f8;--line:#3a3a44;--mut:#b9bcc6;color:var(--ink);color-scheme:dark;position:absolute;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+#detail{color:var(--ink);position:absolute;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:5}
 #dbox{width:min(520px,100%);max-height:90%;overflow:auto;box-sizing:border-box;border-radius:18px 18px 0 0;padding-bottom:28px}
 #menu h2{margin:26px 0 10px;font-size:1.4rem}
 .strip{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 #menu .card{background:none;border:0;padding:0;text-align:left;min-width:0;display:flex;flex-direction:column;gap:4px}
 .strip .card{flex:0 0 130px}
-.card img,.card .plus,#dbox img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#232329}
+.card img,.card .plus,#dbox img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--card)}
 .card .plus{display:flex;align-items:center;justify-content:center;font-size:44px}
 .card b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
 .card small{color:var(--mut)}
@@ -64,36 +63,80 @@ body{margin:0}
 #chat form{display:flex;gap:6px}#say{flex:1;min-width:0;font-size:16px;user-select:text;-webkit-user-select:text}
 #account input{flex:1 1 180px;min-width:0;font-size:16px;user-select:text;-webkit-user-select:text}
 #dbox input{font-size:16px}#shop .plus{font-size:36px}
+/* phone first: top bar, scrolling page, tabs along the bottom */
+#menu{position:absolute;inset:0;overflow:hidden;display:grid;grid-template:"bar" auto "pages" minmax(0,1fr) "nav" auto/minmax(0,1fr);background:var(--bg);color:var(--ink)}
+#bar{grid-area:bar;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
+#bar h1{font-size:1.7rem;margin-right:auto}
+#search{order:3;width:100%;box-sizing:border-box;font-size:16px;user-select:text;-webkit-user-select:text}
+#me{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:30px;max-width:45%}
+#mename{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#dot{flex:none;width:24px;height:24px;border-radius:50%}
+#pages{grid-area:pages;overflow:auto;min-height:0}
+#pages .sheet{max-width:none;padding-block:0 28px}
+#nav{grid-area:nav;display:flex;border-top:1px solid var(--line);background:var(--panel)}
+#nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:0;background:none;color:var(--mut);font-size:11px;padding:8px 2px}
+#nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#nav button.on{color:var(--acc);box-shadow:none}
+.nomatch{display:none!important}
+/* computers: side menu, search in the middle, bigger tiles */
+@media(min-width:820px){
+ #menu{grid-template:"nav bar" auto "nav pages" minmax(0,1fr)/96px minmax(0,1fr)}
+ #nav{flex-direction:column;border-top:0;border-right:1px solid var(--line);padding-top:12px;gap:6px}
+ #nav button{flex:none;font-size:13px;padding:12px 2px}#nav button:hover{color:var(--ink)}
+ #bar{flex-wrap:nowrap;padding-inline:32px}#bar h1{margin-right:0}
+ #search{order:0;width:auto;flex:0 1 420px;margin-inline:auto}
+ #pages .sheet{max-width:1400px;padding-inline:32px}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:20px}
+ .strip .card{flex-basis:170px}
+ #featured .card{max-width:520px}
+ #menu .card:hover img{outline:3px solid var(--acc)}
+ #detail{align-items:center}#dbox{border-radius:18px}
+}
 </style>
 </head>
 <body>
 <div id="app">
 <canvas id="c"></canvas>
-<div id="menu"><div class="sheet">
-<h1>Blockyard</h1>
-<div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="10"><label for="color">Colour</label><input type="color" id="color" value="#8b5cf6"></div>
+<div id="menu">
+<header id="bar"><h1>Blockyard</h1><input id="search" type="search" placeholder="Search games" aria-label="Search games"><button id="me"><span id="dot"></span><span id="mename">Player</span></button></header>
+<nav id="nav" aria-label="Main"><button data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button data-page="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Play</span></button><button data-page="create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg><span>Create</span></button><button data-page="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1 13H5zM9 8a3 3 0 016 0"/></svg><span>Shop</span></button><button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4"/></svg><span>Settings</span></button></nav>
+<main id="pages"><div class="sheet">
 <p id="net" role="status"></p>
+<section data-page="home">
+<div id="featured"></div>
+<div id="contwrap"><h2>Continue</h2><div id="recent" class="strip"></div></div>
+<h2>Your games</h2><div id="mine" class="strip"></div>
+<div id="pubwrap" hidden><h2>Published games</h2><div id="published" class="grid"></div></div>
+<h2>Recommended for you</h2><div id="samples" class="grid"></div>
+</section>
+<section data-page="play" hidden>
+<h2>Join a friend</h2>
+<div class="row"><input id="room" maxlength="5" placeholder="Room code" aria-label="Room code" size="10"><button class="go" id="join">Join</button></div>
+<p>To host, tap any game and choose Play with friends.</p>
+<div id="lobbywrap" hidden><h2>Public lobbies</h2><div id="lobbies"></div><p id="nolobby"></p></div>
+</section>
+<section data-page="create" hidden>
+<h2>Make a game</h2><p>Your games also show on the Home page.</p><button class="go" id="newbtn">New game</button>
+<h2>Import a game</h2>
+<textarea id="code" aria-label="Map code" placeholder="Paste a map code"></textarea>
+<div class="row"><button id="imp">Import</button><button id="copy">Copy code</button><span id="msg" role="status"></span></div>
+</section>
+<section data-page="shop" hidden><h2>Shop</h2><p id="wallet"></p><div id="shop" class="grid"></div></section>
+<section data-page="settings" hidden>
+<h2>Appearance</h2><div class="row" id="themes"><button data-theme-pick="system">Match device</button><button data-theme-pick="light">Light</button><button data-theme-pick="dark">Dark</button></div>
+<h2>Your player</h2><div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="12"><label for="color">Colour</label><input type="color" id="color" value="#8b5cf6"></div>
+<h2>Account</h2><p id="noacct">Sign-in is loading.</p>
 <div id="account" hidden>
 <div class="row" id="signedout"><button id="google">Continue with Google</button><button id="emailopen">Use email</button></div>
 <form class="row" id="emailform" hidden><input id="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required><input id="pass" type="password" autocomplete="current-password" placeholder="Password (6 or more)" aria-label="Password" minlength="6" required><button class="go" value="in">Log in</button><button value="up">Sign up</button><button type="button" id="forgot">Forgot password</button></form>
 <div class="row" id="signedin" hidden><span id="whoami"></span><button id="verified" hidden>I have verified</button><button id="out">Log out</button></div>
 <p id="authmsg" role="status"></p>
 </div>
-<div id="featured"></div>
-<h2>Your games</h2><div id="mine" class="strip"></div>
-<div id="contwrap"><h2>Continue</h2><div id="recent" class="strip"></div></div>
-<div id="pubwrap" hidden><h2>Published games</h2><div id="published" class="grid"></div></div>
-<h2>Recommended for you</h2><div id="samples" class="grid"></div>
-<div id="lobbywrap" hidden><h2>Public lobbies</h2><div id="lobbies"></div><p id="nolobby"></p></div>
-<h2>Shop</h2><p id="wallet"></p><div id="shop" class="grid"></div>
 <div id="adminwrap" hidden><h2>Admin</h2><p>Name a custom item, pick its shape and colour, then press Give item next to a player.</p>
 <div class="row"><input id="giftname" maxlength="20" placeholder="Item name" aria-label="Item name" size="12"><select id="giftshape" aria-label="Shape"><option value="star">Star</option><option value="crown">Crown</option><option value="halo">Halo</option><option value="horns">Horns</option><option value="tophat">Top hat</option><option value="cap">Cap</option></select><input type="color" id="giftcolour" value="#22e5ff" aria-label="Item colour"><button id="refresh">Refresh players</button></div><div id="people"></div></div>
-<h2>Join a friend</h2>
-<div class="row"><input id="room" maxlength="5" placeholder="Room code" aria-label="Room code" size="10"><button class="go" id="join">Join</button></div>
-<h2>Import a game</h2>
-<textarea id="code" aria-label="Map code" placeholder="Paste a map code"></textarea>
-<div class="row"><button id="imp">Import</button><button id="copy">Copy code</button><span id="msg" role="status"></span></div>
-</div></div>
+</section>
+</div></main>
+</div>
 <div id="detail" hidden><div class="box" id="dbox" role="dialog" aria-modal="true"></div></div>
 <div class="bar" id="top" hidden></div>
 <div class="bar" id="tools" hidden></div>
@@ -106,7 +149,7 @@ body{margin:0}
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="config.js"></script>
+<script src="config.js?v=7"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -264,7 +307,7 @@ function detail(m,sample,i){
  if(db)d.append(btn('Host public lobby',()=>{shut();remember(m);host(m,true)}));
  d.append(btn(sample?'Remix':'Build',()=>{shut();if(sample){const c=clean(m);c.name=(m.name+' remix').slice(0,30);saved.push(c);save();map=c}else map=m;edit(true)}));
  if(!sample){
-  d.append(btn('Share',()=>{shut();$('code').value=encode(m);$('msg').textContent='Code ready. Press Copy code.';$('code').scrollIntoView({block:'center'})}));
+  d.append(btn('Share',()=>{shut();show('create');$('code').value=encode(m);$('msg').textContent='Code ready. Press Copy code.';$('code').scrollIntoView({block:'center'})}));
   d.append(btn('Publish',()=>{shut();publish(m)}));
   d.append(btn('Delete',b=>{if(b.dataset.sure){shut();saved.splice(i,1);save();menu()}else{b.dataset.sure=1;b.textContent='Tap again to delete'}}));
  }
@@ -282,6 +325,7 @@ fetch('games.json',{cache:'no-cache'}).then(r=>{if(r.status===404)return[];if(!r
  if(mode==='menu')menu()
 }).catch(()=>{});
 function publish(m){
+ show('create');
  if(!listRead){$('msg').textContent='Could not read games.json. Reload the website and try again.'}
  else{
   const code=encode(m),others=publishedCodes.filter(c=>{try{return decode(c).name!==m.name}catch(e){return false}});
@@ -302,6 +346,7 @@ function menu(){
  const again=names.map(n=>{const i=saved.findIndex(m=>m.name===n);if(i>=0)return card(saved[i],false,i);const m=[...built,...published].find(m=>m.name===n);return m&&card(m,true)}).filter(Boolean);
  $('contwrap').hidden=!again.length;$('recent').replaceChildren(...again);
  map=built[0];taken.clear();draw();showShop();showLobbies();
+ $('mename').textContent=$('nick').value.trim()||'Player';$('dot').style.background=$('color').value;
 }
 function newMap(){map={name:'My game '+(saved.length+1),ground:'grass',b:{'16,0,16':START}};saved.push(map);save();edit(true)}
 $('imp').onclick=()=>{try{const m=decode($('code').value);if(!m)throw 0;saved.push(m);save();menu();$('msg').textContent='Imported '+m.name+'.'}catch(e){$('msg').textContent='That code is not a Blockyard map. Paste the whole code.'}};
@@ -748,7 +793,7 @@ function signedIn(u){
  ref.get().then(s=>s.exists||ref.set({nick:myName(),coins:0,owned:[],wearing:null})).then(()=>{
   if(user!==u)return;
   unwatch.push(ref.onSnapshot(s=>{const d=s.data()||{};profile={coins:+d.coins||0,owned:d.owned||[],wearing:cleanWear(d.wearing)};
-   if(!nick.value&&d.nick)nick.value=d.nick;dress()},oops))
+   if(!nick.value&&d.nick){nick.value=d.nick;showMe()}dress()},oops))
  }).catch(oops);
  unwatch.push(db.doc('bans/'+u.uid).onSnapshot(s=>{if(banned===s.exists)return;banned=s.exists;
   note(banned?'This account is banned from online play.':'');if(banned)ban();watchLobbies()},()=>{}));
@@ -776,6 +821,37 @@ function signedIn(u){
  auth.onAuthStateChanged(signedIn)
 })();
 if(!db)loadGuest();
+
+/* ---------- pages, search, theme ---------- */
+function show(page){
+ document.querySelectorAll('#pages section').forEach(e=>e.hidden=e.dataset.page!==page);
+ document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.page===page;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+ $('search').value='';filter();$('pages').scrollTop=0
+}
+function filter(){
+ const q=$('search').value.trim().toLowerCase();
+ document.querySelectorAll('[data-page="home"] .card').forEach(c=>c.classList.toggle('nomatch',!!q&&!c.querySelector('b').textContent.toLowerCase().includes(q)))
+}
+$('search').oninput=()=>{const q=$('search').value;if(document.querySelector('[data-page="home"]').hidden){show('home');$('search').value=q}filter()};
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{show(b.dataset.page);say('')});
+$('me').onclick=()=>show('settings');
+$('newbtn').onclick=()=>newMap();
+const darkQuery=matchMedia('(prefers-color-scheme:dark)');
+let theme='system';try{theme=localStorage.getItem('blockyard-theme')||'system'}catch(e){}
+function applyTheme(){
+ if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;else delete document.documentElement.dataset.theme;
+ const night=theme==='dark'||(theme!=='light'&&darkQuery.matches);
+ scene.background.set(night?'#17233b':'#9fd8f5');
+ document.querySelectorAll('#themes button').forEach(b=>b.classList.toggle('on',b.dataset.themePick===theme))
+}
+document.querySelectorAll('#themes button').forEach(b=>b.onclick=()=>{theme=b.dataset.themePick;try{localStorage.setItem('blockyard-theme',theme)}catch(e){}applyTheme()});
+darkQuery.addEventListener('change',applyTheme);
+function showMe(){$('mename').textContent=$('nick').value.trim()||'Player';$('dot').style.background=$('color').value}
+$('nick').addEventListener('input',showMe);$('color').addEventListener('input',showMe);
+applyTheme();show('home');showMe();
+if(!db)$('noacct').textContent=!window.FIREBASE_CONFIG?'Sign-in is off: the settings file (config.js) did not load. Reload the page.':!window.firebase||!firebase.auth||!firebase.firestore?'Sign-in is off: Google\'s sign-in files were blocked. Check your ad blocker or network.':'Sign-in is off: the settings in config.js were not accepted.';
+else $('noacct').hidden=true;
+if(invite)show('play');
 
 /* ---------- loop ---------- */
 function size(){const w=$('app').clientWidth,h=$('app').clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
