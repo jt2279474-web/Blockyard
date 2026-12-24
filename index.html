@@ -133,7 +133,7 @@ body{margin:0}
 <p id="authmsg" role="status"></p>
 </div>
 <div id="adminwrap" hidden><h2>Admin</h2><p id="ownerhint" hidden>You are the owner. Only you can make or remove admins.</p><p>Name a custom item, pick its shape and colour, then press Give item next to a player.</p>
-<div class="row"><input id="giftname" maxlength="20" placeholder="Item name" aria-label="Item name" size="12"><select id="giftshape" aria-label="Shape"><option value="cap">Cap</option><option value="beanie">Beanie</option><option value="tophat">Top hat</option><option value="headphones">Headphones</option><option value="horns">Horns</option><option value="mohawk">Mohawk</option><option value="bow">Bow</option><option value="flower">Flower</option><option value="antenna">Antennae</option><option value="santa">Winter hat</option><option value="propeller">Propeller hat</option><option value="wizard">Wizard hat</option><option value="halo">Halo</option><option value="crown">Crown</option><option value="glasses">Glasses</option><option value="shades">Shades</option><option value="visor">Visor</option><option value="moustache">Moustache</option><option value="eyepatch">Eyepatch</option><option value="mask">Mask</option><option value="cape">Cape</option><option value="wings">Wings</option><option value="jetpack">Jetpack</option><option value="backpack">Backpack</option><option value="sword">Back sword</option><option value="tail">Tail</option><option value="scarf">Scarf</option><option value="star">Star</option></select><input type="color" id="giftcolour" value="#22e5ff" aria-label="Item colour"><button id="refresh">Refresh players</button></div><div id="people"></div></div>
+<div class="row"><input id="giftname" maxlength="20" placeholder="Item name" aria-label="Item name" size="12"><select id="giftshape" aria-label="Shape"><option value="cap">Cap</option><option value="beanie">Beanie</option><option value="tophat">Top hat</option><option value="headphones">Headphones</option><option value="horns">Horns</option><option value="mohawk">Mohawk</option><option value="bow">Bow</option><option value="flower">Flower</option><option value="antenna">Antennae</option><option value="santa">Winter hat</option><option value="propeller">Propeller hat</option><option value="wizard">Wizard hat</option><option value="halo">Halo</option><option value="crown">Crown</option><option value="glasses">Glasses</option><option value="shades">Shades</option><option value="visor">Visor</option><option value="moustache">Moustache</option><option value="eyepatch">Eyepatch</option><option value="mask">Mask</option><option value="cape">Cape</option><option value="wings">Wings</option><option value="jetpack">Jetpack</option><option value="backpack">Backpack</option><option value="sword">Back sword</option><option value="tail">Tail</option><option value="scarf">Scarf</option><option value="star">Star</option></select><input type="color" id="giftcolour" value="#22e5ff" aria-label="Item colour"><button id="refresh">Refresh players</button></div><div id="people"></div><h2>Reported games</h2><div id="reports"></div></div>
 </section>
 </div></main>
 </div>
@@ -360,29 +360,50 @@ function detail(m,sample,i){
   d.append(btn('Publish',()=>{shut();publish(m)}));
   d.append(btn('Delete',b=>{if(b.dataset.sure){shut();saved.splice(i,1);save();menu()}else{b.dataset.sure=1;b.textContent='Tap again to delete'}}));
  }
+ if(m.pub&&user){
+  if(m.pub.owner===user.uid||isAdmin)d.append(btn('Remove from site',x=>{if(x.dataset.sure){shut();unpublish(m.pub.id)}else{x.dataset.sure=1;x.textContent='Tap again to remove'}}));
+  if(m.pub.owner!==user.uid)d.append(btn('Report',()=>{shut();db.doc('reports/'+m.pub.id+'_'+user.uid).set({game:m.pub.id,at:Date.now()}).then(()=>toast('Reported to the admins'),()=>toast('Could not report it.'))}));
+ }
  d.append(btn('Close',shut));
  $('dbox').replaceChildren(img,n,p,d);$('detail').hidden=false
 }
 $('detail').onclick=e=>{if(e.target===$('detail'))shut()};
 function hud(){for(const id of ['top','tools','editbar','jump','win','stick','chat'])$(id).hidden=true;unmark();$('editbar').replaceChildren();$('top').replaceChildren();$('tools').replaceChildren();keys={};move.x=move.y=0;stickId=null;jumpHeld=false}
-/* games listed in games.json, next to this page, are shown to every visitor */
-let published=[],publishedCodes=[],listRead=false;
-function showPublished(){$('pubwrap').hidden=!published.length;$('published').replaceChildren(...published.map(m=>card(m,true)))}
-fetch('games.json',{cache:'no-cache'}).then(r=>{if(r.status===404)return[];if(!r.ok)throw 0;return r.json()}).then(list=>{
- if(!Array.isArray(list))throw 0;
- publishedCodes=list;published=list.map(c=>{try{return decode(c)}catch(e){return null}}).filter(Boolean);listRead=true;
+/* published games: from the database, plus any listed in games.json */
+let filed=[],published=[],cloud=[];
+function showPublished(){
+ published=[...cloud,...filed.filter(f=>!cloud.some(c=>c.name===f.name))];
+ $('pubwrap').hidden=!published.length;
+ $('published').replaceChildren(...published.map(m=>{const c=card(m,true);if(m.pub)c.querySelector('small').textContent='by '+m.pub.by;return c}));
+ filter()
+}
+fetch('games.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(list=>{
+ filed=(Array.isArray(list)?list:[]).map(c=>{try{return decode(c)}catch(e){return null}}).filter(Boolean);
  if(mode==='menu')menu()
 }).catch(()=>{});
-function publish(m){
- show('create');
- if(!listRead){$('msg').textContent='Could not read games.json. Reload the website and try again.'}
- else{
-  const code=encode(m),others=publishedCodes.filter(c=>{try{return decode(c).name!==m.name}catch(e){return false}});
-  $('code').value=JSON.stringify([code,...others],null,1);
-  $('msg').textContent='Press Copy code, then paste it over everything in games.json on GitHub.';
- }
- $('code').scrollIntoView({block:'center'})
+function watchGames(){
+ db.collection('games').orderBy('at','desc').limit(60).onSnapshot(snap=>{
+  cloud=snap.docs.map(d=>{const x=d.data();try{const m=decode(x.data);m.name=polite(m.name)||'Game';m.pub={id:d.id,owner:x.owner,by:cleanName(x.nick)};return m}catch(e){return null}}).filter(Boolean);
+  if(mode==='menu')showPublished()
+ },()=>toast('Could not load published games. Check your database rules.'))
 }
+async function publish(m){
+ if(!db){toast('Publishing needs sign-in to be set up.');return}
+ if(!user||!user.emailVerified){toast('Sign in and verify your email to publish.');show('settings');return}
+ if(banned){toast('This account is banned.');return}
+ const data=encode(m),name=(polite(m.name)||'Game').slice(0,30);
+ if(data.length>=200000){toast('This map is too big to publish.');return}
+ try{
+  /* up to 5 games each; the same name replaces your old copy */
+  const mine=(await db.collection('games').where('owner','==',user.uid).get()).docs;
+  const old=mine.find(d=>d.data().name===name);
+  const id=old?old.id:[0,1,2,3,4].map(n=>user.uid+'_'+n).find(k=>!mine.some(d=>d.id===k));
+  if(!id){toast('You have 5 published games. Remove one first.');return}
+  await db.doc('games/'+id).set({owner:user.uid,nick:myName(),name,data,at:firebase.firestore.FieldValue.serverTimestamp()});
+  toast(old?'Updated. Everyone can see the new version.':'Published. Everyone can see it.')
+ }catch(e){toast('Could not publish. Check your database rules.')}
+}
+const unpublish=id=>db.doc('games/'+id).delete().then(()=>{toast('Removed');showAdmin()},()=>toast('Could not remove it.'));
 function menu(){
  leave();hud();mode='menu';hero.visible=false;$('menu').hidden=false;
  shut();
@@ -845,8 +866,20 @@ function advertise(n,game){
 }
 
 /* admin panel: the database rules only let the admin account write these */
+function showReports(){
+ db.collection('reports').limit(100).get().then(all=>{
+  const by={};all.docs.forEach(d=>(by[d.data().game]=by[d.data().game]||[]).push(d.id));
+  const clear=ids=>Promise.all(ids.map(i=>db.doc('reports/'+i).delete()));
+  const rows=Object.entries(by).map(([game,ids])=>{
+   const m=cloud.find(c=>c.pub.id===game);if(!m){clear(ids).catch(()=>{});return null}
+   const d=document.createElement('div');d.className='map';const b=document.createElement('b');b.textContent=m.name+' by '+m.pub.by+' ('+ids.length+')';
+   d.append(b,btn('Remove game',()=>clear(ids).then(()=>unpublish(game))),btn('Keep',()=>clear(ids).then(showReports)));return d}).filter(Boolean);
+  if(rows.length)$('reports').replaceChildren(...rows);else $('reports').textContent='No reports.'
+ }).catch(()=>{})
+}
 function showAdmin(){
- $('adminwrap').hidden=!isAdmin;if(!isAdmin){$('people').replaceChildren();return}
+ $('adminwrap').hidden=!isAdmin;if(!isAdmin){$('people').replaceChildren();$('reports').replaceChildren();return}
+ showReports();
  $('ownerhint').hidden=!isOwner;
  Promise.all([db.collection('users').limit(200).get(),db.collection('bans').get(),db.collection('admins').get()]).then(([people,bans,admins])=>{
   if(!isAdmin)return;
@@ -864,7 +897,7 @@ function showAdmin(){
    if(isOwner&&!self)d.append(staff.has(id)?sure('Remove admin',()=>db.doc('admins/'+id).delete().then(done('Admin removed'),no))
      :sure('Make admin',()=>db.doc('admins/'+id).set({at:Date.now()}).then(done('Admin added'),no)));
    if(!self&&out.has(id))d.append(btn('Unban',()=>db.doc('bans/'+id).delete().then(done('Unbanned'),no)));
-   else if(!self&&(isOwner||!staff.has(id)))d.append(sure('Ban',()=>db.doc('bans/'+id).set({at:Date.now()}).then(done('Banned'),no)));
+   else if(!self&&(isOwner||!staff.has(id)))d.append(sure('Ban',()=>db.doc('bans/'+id).set({at:Date.now()}).then(()=>db.collection('games').where('owner','==',id).get()).then(g=>Promise.all(g.docs.map(x=>db.doc('games/'+x.id).delete()))).then(done('Banned'),no)));
    return d}))
  }).catch(()=>note('Admin list did not load. Check your database rules.'))
 }
@@ -895,7 +928,7 @@ function signedIn(u){
 (()=>{
  if(!window.FIREBASE_CONFIG||!window.firebase)return;
  try{firebase.initializeApp(window.FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore()}catch(e){db=null;return}
- $('account').hidden=false;$('lobbywrap').hidden=false;
+ $('account').hidden=false;$('lobbywrap').hidden=false;watchGames();
  const WHY={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/email-already-in-use':'That email already has an account. Press Log in.','auth/weak-password':'Use a password of 6 characters or more.','auth/invalid-email':'That email address is not valid.','auth/popup-blocked':'Your browser blocked the Google window. Allow pop-ups and try again.','auth/popup-closed-by-user':'Google sign-in was closed.','auth/unauthorized-domain':'Add this website to Authorized domains in Firebase.','auth/operation-not-allowed':'Turn this sign-in method on in Firebase.','auth/too-many-requests':'Too many tries. Wait a few minutes.'};
  const fail=e=>note(WHY[e.code]||'Sign-in did not work. Try again.');
  $('google').onclick=()=>{note('');auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail)};
