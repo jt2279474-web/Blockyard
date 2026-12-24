@@ -92,9 +92,22 @@ body{margin:0}
  #menu .card:hover img{outline:3px solid var(--acc)}
  #detail{align-items:center}#dbox{border-radius:18px}
 }
+#loading{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:var(--bg);color:var(--ink);transition:opacity .35s}
+#loading.gone{opacity:0;pointer-events:none}
+#loading .blocks{display:flex;gap:10px}
+#loading .blocks i{width:22px;height:22px;border-radius:5px;background:var(--acc);animation:hop .9s ease-in-out infinite}
+#loading .blocks i:nth-child(2){background:#3b8cff;animation-delay:.15s}
+#loading .blocks i:nth-child(3){background:#35c46a;animation-delay:.3s}
+@keyframes hop{0%,60%,100%{transform:none}30%{transform:translateY(-18px)}}
+@media(prefers-reduced-motion:reduce){#loading .blocks i{animation:none}}
 </style>
 </head>
 <body>
+<div id="loading" role="status"><h1>Blockyard</h1><div class="blocks" aria-hidden="true"><i></i><i></i><i></i></div><p id="loadtext">Loading…</p><button id="reload" class="go" hidden onclick="location.reload()">Try again</button></div>
+<script>
+try{const t=localStorage.getItem('blockyard-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}
+window.slowLoad=setTimeout(()=>{document.getElementById('loadtext').textContent='This is taking a while. Check your internet, then try again.';document.getElementById('reload').hidden=false},12000);
+</script>
 <div id="app">
 <canvas id="c"></canvas>
 <div id="menu">
@@ -133,6 +146,7 @@ body{margin:0}
 <p id="authmsg" role="status"></p>
 </div>
 <div id="adminwrap" hidden><h2>Admin</h2><p id="ownerhint" hidden>You are the owner. Only you can make or remove admins.</p><p>Name a custom item, pick its shape and colour, then press Give item next to a player.</p>
+<div class="row" id="coinrow" hidden><label for="coinamount">Coins to give</label><input id="coinamount" type="number" min="1" max="10000" value="100" style="width:7em"></div>
 <div class="row"><input id="giftname" maxlength="20" placeholder="Item name" aria-label="Item name" size="12"><select id="giftshape" aria-label="Shape"><option value="cap">Cap</option><option value="beanie">Beanie</option><option value="tophat">Top hat</option><option value="headphones">Headphones</option><option value="horns">Horns</option><option value="mohawk">Mohawk</option><option value="bow">Bow</option><option value="flower">Flower</option><option value="antenna">Antennae</option><option value="santa">Winter hat</option><option value="propeller">Propeller hat</option><option value="wizard">Wizard hat</option><option value="halo">Halo</option><option value="crown">Crown</option><option value="glasses">Glasses</option><option value="shades">Shades</option><option value="visor">Visor</option><option value="moustache">Moustache</option><option value="eyepatch">Eyepatch</option><option value="mask">Mask</option><option value="cape">Cape</option><option value="wings">Wings</option><option value="jetpack">Jetpack</option><option value="backpack">Backpack</option><option value="sword">Back sword</option><option value="tail">Tail</option><option value="scarf">Scarf</option><option value="star">Star</option></select><input type="color" id="giftcolour" value="#22e5ff" aria-label="Item colour"><button id="refresh">Refresh players</button></div><div id="people"></div><h2>Reported games</h2><div id="reports"></div></div>
 </section>
 </div></main>
@@ -880,7 +894,7 @@ function showReports(){
 function showAdmin(){
  $('adminwrap').hidden=!isAdmin;if(!isAdmin){$('people').replaceChildren();$('reports').replaceChildren();return}
  showReports();
- $('ownerhint').hidden=!isOwner;
+ $('ownerhint').hidden=!isOwner;$('coinrow').hidden=!isOwner;
  Promise.all([db.collection('users').limit(200).get(),db.collection('bans').get(),db.collection('admins').get()]).then(([people,bans,admins])=>{
   if(!isAdmin)return;
   const out=new Set(bans.docs.map(d=>d.id)),staff=new Set(admins.docs.map(d=>d.id));
@@ -894,6 +908,10 @@ function showAdmin(){
    d.append(b,btn('Give item',()=>{
      const gift={id:'g'+Date.now(),name:$('giftname').value.trim().slice(0,20)||'Custom item',shape:$('giftshape').value,colour:$('giftcolour').value};
      db.doc('grants/'+id).set({items:firebase.firestore.FieldValue.arrayUnion(gift)},{merge:true}).then(done('Item given'),no)}));
+   if(isOwner)d.append(btn('Give coins',()=>{
+     const n=Math.floor(+$('coinamount').value);
+     if(!(n>=1&&n<=10000)){toast('Type a number from 1 to 10000');return}
+     db.doc('users/'+id).update({coins:firebase.firestore.FieldValue.increment(n)}).then(done('Gave '+n+' coins'),no)}));
    if(isOwner&&!self)d.append(staff.has(id)?sure('Remove admin',()=>db.doc('admins/'+id).delete().then(done('Admin removed'),no))
      :sure('Make admin',()=>db.doc('admins/'+id).set({at:Date.now()}).then(done('Admin added'),no)));
    if(!self&&out.has(id))d.append(btn('Unban',()=>db.doc('bans/'+id).delete().then(done('Unbanned'),no)));
@@ -995,6 +1013,8 @@ function loop(now){
  cam.lookAt(f);renderer.render(scene,cam);requestAnimationFrame(loop)
 }
 menu();requestAnimationFrame(loop);
+// keep the loading screen up briefly so it doesn't just flash
+setTimeout(()=>{clearTimeout(window.slowLoad);const l=$('loading');l.classList.add('gone');setTimeout(()=>l.remove(),400)},Math.max(0,900-performance.now()));
 window.__t={step,P,get keys(){return keys},get state(){return{coins,done,deaths}}};
 })();
 </script>
