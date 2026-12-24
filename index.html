@@ -59,6 +59,11 @@ body{margin:0}
 #featured .card{width:100%}#featured img{aspect-ratio:16/9}#featured b{font-size:1.2rem}
 #dbox img{aspect-ratio:16/9}
 #editbar{bottom:82px;flex-wrap:nowrap;overflow-x:auto;pointer-events:auto}#editbar>*{flex:none;font-size:13px;padding:6px 10px}
+#chat{position:absolute;right:10px;top:165px;width:min(300px,calc(100% - 20px));box-sizing:border-box;padding:10px;display:flex;flex-direction:column;gap:8px}
+#log{height:140px;overflow-y:auto;font-size:14px;overflow-wrap:anywhere}
+#chat form{display:flex;gap:6px}#say{flex:1;min-width:0;font-size:16px;user-select:text;-webkit-user-select:text}
+#account input{flex:1 1 180px;min-width:0;font-size:16px;user-select:text;-webkit-user-select:text}
+#dbox input{font-size:16px}#shop .plus{font-size:36px}
 </style>
 </head>
 <body>
@@ -68,11 +73,21 @@ body{margin:0}
 <h1>Blockyard</h1>
 <div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="10"><label for="color">Colour</label><input type="color" id="color" value="#8b5cf6"></div>
 <p id="net" role="status"></p>
+<div id="account" hidden>
+<div class="row" id="signedout"><button id="google">Continue with Google</button><button id="emailopen">Use email</button></div>
+<form class="row" id="emailform" hidden><input id="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required><input id="pass" type="password" autocomplete="current-password" placeholder="Password (6 or more)" aria-label="Password" minlength="6" required><button class="go" value="in">Log in</button><button value="up">Sign up</button><button type="button" id="forgot">Forgot password</button></form>
+<div class="row" id="signedin" hidden><span id="whoami"></span><button id="verified" hidden>I have verified</button><button id="out">Log out</button></div>
+<p id="authmsg" role="status"></p>
+</div>
 <div id="featured"></div>
 <h2>Your games</h2><div id="mine" class="strip"></div>
 <div id="contwrap"><h2>Continue</h2><div id="recent" class="strip"></div></div>
 <div id="pubwrap" hidden><h2>Published games</h2><div id="published" class="grid"></div></div>
 <h2>Recommended for you</h2><div id="samples" class="grid"></div>
+<div id="lobbywrap" hidden><h2>Public lobbies</h2><div id="lobbies"></div><p id="nolobby"></p></div>
+<h2>Shop</h2><p id="wallet"></p><div id="shop" class="grid"></div>
+<div id="adminwrap" hidden><h2>Admin</h2><p>Name a custom item, pick its shape and colour, then press Give item next to a player.</p>
+<div class="row"><input id="giftname" maxlength="20" placeholder="Item name" aria-label="Item name" size="12"><select id="giftshape" aria-label="Shape"><option value="star">Star</option><option value="crown">Crown</option><option value="halo">Halo</option><option value="horns">Horns</option><option value="tophat">Top hat</option><option value="cap">Cap</option></select><input type="color" id="giftcolour" value="#22e5ff" aria-label="Item colour"><button id="refresh">Refresh players</button></div><div id="people"></div></div>
 <h2>Join a friend</h2>
 <div class="row"><input id="room" maxlength="5" placeholder="Room code" aria-label="Room code" size="10"><button class="go" id="join">Join</button></div>
 <h2>Import a game</h2>
@@ -86,10 +101,15 @@ body{margin:0}
 <div id="stick" hidden><div id="knob"></div></div>
 <button id="jump" class="go" hidden>Jump</button>
 <div id="win" class="box" hidden></div>
+<div id="chat" class="box" hidden><div id="log" role="log"></div><div class="row" id="quick" hidden></div><form id="chatform"><input id="say" maxlength="100" placeholder="Say something" aria-label="Chat message" autocomplete="off" enterkeyhint="send"><button class="go">Send</button></form></div>
 <div id="toast" class="chip" role="status" hidden></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
@@ -180,6 +200,20 @@ function robot(colour){
  g.userData={skin,feet:[-.15,.15].map(x=>part(new THREE.BoxGeometry(.18,.35,.26),dark,x,.18,0))};
  return g
 }
+function setHat(g,wear){
+ if(g.userData.hat){g.remove(g.userData.hat);g.userData.hat=null}
+ if(!wear)return;
+ const h=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:wear.colour,emissive:wear.colour,emissiveIntensity:.25});
+ const add=(geo,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);h.add(o);return o};
+ const k=wear.shape;
+ if(k==='cap'){add(new THREE.CylinderGeometry(.24,.31,.18,16),0,1.56,0);add(new THREE.BoxGeometry(.3,.05,.25),0,1.49,.33)}
+ if(k==='tophat'){add(new THREE.CylinderGeometry(.38,.38,.05,18),0,1.55,0);add(new THREE.CylinderGeometry(.23,.23,.4,18),0,1.76,0)}
+ if(k==='horns')[-1,1].forEach(i=>add(new THREE.ConeGeometry(.09,.32,10),i*.24,1.62,0).rotation.z=-i*.6);
+ if(k==='halo')add(new THREE.TorusGeometry(.28,.045,8,24),0,1.98,0).rotation.x=Math.PI/2;
+ if(k==='crown'){add(new THREE.CylinderGeometry(.26,.26,.12,16),0,1.58,0);for(let i=0;i<5;i++){const a=i*Math.PI*.4;add(new THREE.ConeGeometry(.07,.2,6),Math.sin(a)*.2,1.73,Math.cos(a)*.2)}}
+ if(k==='star')add(new THREE.OctahedronGeometry(.22),0,2.08,0);
+ g.add(h);g.userData.hat=h
+}
 const hero=robot('#8b5cf6'),skin=hero.userData.skin,feet=hero.userData.feet;
 scene.add(hero);hero.visible=false;
 const colorIn=$('color');
@@ -227,6 +261,7 @@ function detail(m,sample,i){
  const d=document.createElement('div');d.className='row';
  d.append(btn('Play',()=>{shut();remember(m);map=m;isSample=sample;testing=false;play()},'go'));
  d.append(btn('Play with friends',()=>{shut();remember(m);host(m)}));
+ if(db)d.append(btn('Host public lobby',()=>{shut();remember(m);host(m,true)}));
  d.append(btn(sample?'Remix':'Build',()=>{shut();if(sample){const c=clean(m);c.name=(m.name+' remix').slice(0,30);saved.push(c);save();map=c}else map=m;edit(true)}));
  if(!sample){
   d.append(btn('Share',()=>{shut();$('code').value=encode(m);$('msg').textContent='Code ready. Press Copy code.';$('code').scrollIntoView({block:'center'})}));
@@ -237,7 +272,7 @@ function detail(m,sample,i){
  $('dbox').replaceChildren(img,n,p,d);$('detail').hidden=false
 }
 $('detail').onclick=e=>{if(e.target===$('detail'))shut()};
-function hud(){for(const id of ['top','tools','editbar','jump','win','stick'])$(id).hidden=true;unmark();$('editbar').replaceChildren();$('top').replaceChildren();$('tools').replaceChildren();keys={};move.x=move.y=0;stickId=null;jumpHeld=false}
+function hud(){for(const id of ['top','tools','editbar','jump','win','stick','chat'])$(id).hidden=true;unmark();$('editbar').replaceChildren();$('top').replaceChildren();$('tools').replaceChildren();keys={};move.x=move.y=0;stickId=null;jumpHeld=false}
 /* games listed in games.json, next to this page, are shown to every visitor */
 let published=[],publishedCodes=[],listRead=false;
 function showPublished(){$('pubwrap').hidden=!published.length;$('published').replaceChildren(...published.map(m=>card(m,true)))}
@@ -266,7 +301,7 @@ function menu(){
  let names=[];try{names=JSON.parse(localStorage.getItem('blockyard-recent')||'[]')}catch(e){}
  const again=names.map(n=>{const i=saved.findIndex(m=>m.name===n);if(i>=0)return card(saved[i],false,i);const m=[...built,...published].find(m=>m.name===n);return m&&card(m,true)}).filter(Boolean);
  $('contwrap').hidden=!again.length;$('recent').replaceChildren(...again);
- map=built[0];taken.clear();draw();
+ map=built[0];taken.clear();draw();showShop();showLobbies();
 }
 function newMap(){map={name:'My game '+(saved.length+1),ground:'grass',b:{'16,0,16':START}};saved.push(map);save();edit(true)}
 $('imp').onclick=()=>{try{const m=decode($('code').value);if(!m)throw 0;saved.push(m);save();menu();$('msg').textContent='Imported '+m.name+'.'}catch(e){$('msg').textContent='That code is not a Blockyard map. Paste the whole code.'}};
@@ -308,7 +343,7 @@ function play(){
  spawn=s?s.split(',').map(Number):[16,H,16];
  $('top').append(btn(testing?'Back to building':'Menu',()=>testing?edit(false):menu()),btn('Restart',play));
  const c=document.createElement('span');c.className='chip';c.id='score';$('top').append(c);
- if(net){const r=document.createElement('span');r.className='chip';r.id='who';$('top').append(r,btn('Copy invite',()=>{
+ if(net){$('quick').hidden=!net.open;$('chatform').hidden=!!net.open;const r=document.createElement('span');r.className='chip';r.id='who';$('top').append(r,btn('Chat',()=>$('chat').hidden=!$('chat').hidden),btn('Copy invite',()=>{
   const link=location.href.split('#')[0]+'#room='+net.code;
   try{navigator.clipboard.writeText(link).then(()=>toast('Invite link copied'),()=>toast(link))}catch(e){toast(link)}}));who()}
  respawn();yaw=map.name.startsWith('Lava hop')?-Math.PI/2:map.name.startsWith('Lava Parkour')?Math.PI:0;pitch=.45;dist=8;draw()
@@ -360,7 +395,7 @@ function step(dt){
  if(l>.1)hero.rotation.y=Math.atan2(P.vx,P.vz);
  feet.forEach((f,i)=>f.position.z=l>.1&&P.on?Math.sin(time*14+i*Math.PI)*.16:0);
  $('score').textContent='Coins '+coins+'/'+total+' · '+time.toFixed(1)+'s · Falls '+deaths;
- if(win){done=true;announce(time);const w=$('win');w.hidden=false;const h=document.createElement('h2');h.textContent='You win!';const p=document.createElement('p');p.textContent=time.toFixed(1)+' seconds, '+deaths+' falls';
+ if(win){done=true;announce(time);reward(coins);const w=$('win');w.hidden=false;const h=document.createElement('h2');h.textContent='You win!';const p=document.createElement('p');p.textContent=time.toFixed(1)+' seconds, '+deaths+' falls';
   w.replaceChildren(h,p,btn('Play again',play,'go'),' ',btn(testing?'Back to building':'Menu',()=>testing?edit(false):menu()))}
 }
 
@@ -450,9 +485,10 @@ const PREFIX='blockyard-v1-',LIMIT=8;
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,4000)}
 const nick=$('nick');
 try{nick.value=localStorage.getItem('blockyard-nick')||''}catch(e){}
-nick.onchange=()=>{try{localStorage.setItem('blockyard-nick',nick.value)}catch(e){}};
+nick.onchange=()=>{try{localStorage.setItem('blockyard-nick',nick.value)}catch(e){}
+ if(user&&db)db.doc('users/'+user.uid).update({nick:myName()}).catch(()=>{})};
 const myName=()=>nick.value.trim().slice(0,14)||'Player';
-const cleanName=n=>String(n||'Player').slice(0,14);
+const cleanName=n=>polite(String(n||'Player').slice(0,14))||'Player';
 const cleanColour=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#8b5cf6';
 const num=v=>Number.isFinite(v)?Math.max(-20,Math.min(60,v)):0;
 function tag(text){
@@ -464,11 +500,12 @@ function tag(text){
 function upsert(id,p){
  let o=net.others.get(id);
  if(!o){o={mesh:robot(cleanColour(p.colour)),name:cleanName(p.name),colour:cleanColour(p.colour)};o.mesh.add(tag(o.name));o.mesh.position.set(num(p.x),num(p.y),num(p.z));scene.add(o.mesh);net.others.set(id,o)}
+ const w=cleanWear(p.wear),ws=JSON.stringify(w);if(ws!==o.wear){o.wear=ws;setHat(o.mesh,w)}
  o.x=num(p.x);o.y=num(p.y);o.z=num(p.z);o.r=Number.isFinite(p.r)?p.r:0;who()
 }
 function drop(id){const o=net&&net.others.get(id);if(!o)return;scene.remove(o.mesh);net.others.delete(id);toast(o.name+' left');who()}
 function who(){const e=$('who');if(e&&net)e.textContent='Room '+net.code+' · '+(net.others.size+1)+' playing'}
-const me=()=>({x:P.x,y:P.y,z:P.z,r:hero.rotation.y});
+const me=()=>({x:P.x,y:P.y,z:P.z,r:hero.rotation.y,wear:profile.wearing});
 const send=(c,d)=>{if(c&&c.open)try{c.send(d)}catch(e){}};
 function announce(t){
  if(!net)return;
@@ -478,7 +515,10 @@ function announce(t){
 const won=d=>toast(cleanName(d.name)+' reached the goal in '+num(d.time).toFixed(1)+'s');
 function leave(){
  if(!net)return;
- const n=net;net=null;clearInterval(n.timer);clearTimeout(n.wait);
+ $('log').replaceChildren();$('chat').hidden=true;
+ const n=net;net=null;clearInterval(n.timer);clearTimeout(n.wait);clearInterval(n.beat);
+ if(n.listing)n.listing.delete().catch(()=>{});
+ n.conns.forEach(c=>c.unwatch&&c.unwatch());
  n.others.forEach(o=>scene.remove(o.mesh));
  try{n.peer.destroy()}catch(e){}
 }
@@ -497,57 +537,79 @@ function begin(hosting,code){
  peer.on('disconnected',()=>{if(net===n&&!peer.destroyed)setTimeout(()=>{if(net===n&&!peer.destroyed)peer.reconnect()},2000)});
  return n
 }
-function host(m){
+function host(m,open){
+ if(!mayPlayOnline())return;
  const letters='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  const code=Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>letters[v%letters.length]).join('');
- const n=begin(true,code);if(!n)return;
+ const n=begin(true,code);if(!n)return;n.open=!!open;
  const hosted=clean(m);say('Opening your room…');
  n.wait=setTimeout(()=>{if(net===n&&!n.started)lost('Could not reach the matchmaking server. Try again.')},15000);
- n.peer.on('open',()=>{if(net!==n||n.started)return;n.started=true;say('');map=clean(hosted);testing=false;play();toast('Your room code is '+code)});
+ n.peer.on('open',()=>{if(net!==n||n.started)return;n.started=true;say('');map=clean(hosted);testing=false;play();if(n.open)advertise(n,hosted.name);toast('Your room code is '+code)});
  n.peer.on('connection',c=>{
   c.on('data',d=>{
    if(net!==n||!d)return;
-   if(d.t==='hello'&&!n.conns.has(c.peer)){
-    if(n.conns.size>=LIMIT-1){send(c,{t:'full'});return}
-    c.info={name:cleanName(d.name),colour:cleanColour(d.colour)};n.conns.set(c.peer,c);
-    send(c,{t:'welcome',map:hosted,id:c.peer});toast(c.info.name+' joined')}
+   if(d.t==='hello'&&!n.conns.has(c.peer)&&!c.asked){c.asked=true;admit(c,d)}
    else if(!n.conns.has(c.peer))return;
    else if(d.t==='pos')upsert(c.peer,{...c.info,x:d.x,y:d.y,z:d.z,r:d.r});
+   else if(d.t==='chat')relay(c,d);
    else if(d.t==='win'){const w={t:'win',name:c.info.name,time:d.time};won(w);n.conns.forEach(o=>{if(o!==c)send(o,w)})}
   });
-  const gone=()=>{if(net===n&&n.conns.delete(c.peer))drop(c.peer)};
+  const gone=()=>{if(c.unwatch){c.unwatch();c.unwatch=null}if(net===n&&n.conns.delete(c.peer))drop(c.peer)};c.gone=gone;
   c.on('close',gone);c.on('error',gone);
   c.on('iceStateChanged',s=>{if(s==='failed'||s==='disconnected'||s==='closed')gone()});
  });
+ function seat(c,d){
+  if(n.conns.size>=LIMIT-1){send(c,{t:'full'});return}
+  c.info={name:cleanName(d.name),colour:cleanColour(d.colour)};n.conns.set(c.peer,c);
+  send(c,{t:'welcome',map:hosted,id:c.peer,open:n.open});toast(c.info.name+' joined')
+ }
+ /* with accounts on, a guest must prove who they are through the database */
+ function admit(c,d){
+  if(!db){seat(c,d);return}
+  const uid=String(d.uid||''),no=()=>send(c,{t:'denied'});
+  if(!/^[\w-]{1,128}$/.test(uid))return no();
+  Promise.all([db.doc('lobbies/'+code+'/players/'+uid).get(),db.doc('bans/'+uid).get()]).then(([t,b])=>{
+   if(net!==n)return;
+   if(!t.exists||t.data().peer!==c.peer||b.exists)return no();
+   seat(c,d);
+   c.unwatch=db.doc('bans/'+uid).onSnapshot(x=>{if(x.exists){no();c.gone();setTimeout(()=>c.close(),500)}},()=>{})
+  }).catch(no)
+ }
  n.timer=setInterval(()=>{
   if(!n.conns.size)return;
   const all=[{id:'host',name:myName(),colour:colorIn.value,...me()}];
-  n.others.forEach((o,id)=>all.push({id,name:o.name,colour:o.colour,x:o.x,y:o.y,z:o.z,r:o.r}));
+  n.others.forEach((o,id)=>all.push({id,name:o.name,colour:o.colour,wear:JSON.parse(o.wear||'null'),x:o.x,y:o.y,z:o.z,r:o.r}));
   n.conns.forEach(c=>send(c,{t:'state',p:all}))
  },66)
 }
 function join(){
  const code=$('room').value.trim().toUpperCase();
  if(code.length!==5){say('Type the 5-character room code.');return}
+ if(!mayPlayOnline())return;
  const n=begin(false,code);if(!n)return;
  say('Joining '+code+'…');let myId;
  n.wait=setTimeout(()=>{if(net===n&&!n.started)lost('Could not join. The room may be closed, or one of your networks is blocking the connection.')},15000);
- n.peer.on('open',()=>{if(net!==n||n.conn)return;
+ n.peer.on('open',()=>{if(net!==n||n.conn||n.asked)return;n.asked=true;
+  const ticket=db?db.doc('lobbies/'+code+'/players/'+user.uid).set({peer:n.peer.id}):Promise.resolve();
+  ticket.then(()=>{if(net!==n)return;
   const c=n.conn=n.peer.connect(PREFIX+code,{reliable:true});
-  c.on('open',()=>send(c,{t:'hello',name:myName(),colour:colorIn.value}));
+  c.on('open',()=>send(c,{t:'hello',name:myName(),colour:colorIn.value,uid:user?user.uid:''}));
   c.on('data',d=>{
    if(net!==n||!d)return;
-   if(d.t==='welcome'){const m=clean(d.map);if(!m)return lost('The host sent a map that could not be read.');n.started=true;myId=d.id;say('');map=m;testing=false;play()}
+   if(d.t==='welcome'){const m=clean(d.map);if(!m)return lost('The host sent a map that could not be read.');n.started=true;myId=d.id;n.open=!!d.open;say('');map=m;testing=false;play()}
    else if(d.t==='full')lost('That room is full.');
+   else if(d.t==='denied')lost('You are not allowed in this room.');
    else if(!n.started)return;
    else if(d.t==='state'&&Array.isArray(d.p)){
     const seen=new Set();
     d.p.slice(0,LIMIT).forEach(p=>{if(p&&p.id!==myId){seen.add(p.id);upsert(p.id,p)}});
     [...n.others.keys()].forEach(id=>{if(!seen.has(id))drop(id)})}
-   else if(d.t==='win')won(d)
+   else if(d.t==='win')won(d);
+   else if(d.t==='chat'&&(!n.open||QUICK.includes(d.text)))addLine(d.name,d.text)
   });
   c.on('close',()=>{if(net===n)lost('The host closed the room.')});
   n.timer=setInterval(()=>{if(n.started)send(c,{t:'pos',...me()})},66)
+  }).catch(()=>{if(net===n)lost('You are not allowed to join online games.')})
  })
 }
 $('join').onclick=join;
@@ -557,6 +619,163 @@ function animateOthers(){
  if(!net)return;
  net.others.forEach(o=>{o.mesh.position.x+=(o.x-o.mesh.position.x)*.3;o.mesh.position.y+=(o.y-o.mesh.position.y)*.3;o.mesh.position.z+=(o.z-o.mesh.position.z)*.3;o.mesh.rotation.y=o.r})
 }
+
+/* ---------- chat (inside a room only; the host relays) ---------- */
+const RUDE=/\b(f+u+c+k\w*|s+h+i+t\w*|b+i+t+c+h\w*|c+u+n+t\w*|w+a+n+k\w*|d+i+c+k|p+i+s+s\w*|a+r+s+e+|a+s+s+h+o+l+e+)\b/gi;
+const polite=t=>String(t||'').slice(0,100).replace(RUDE,w=>'*'.repeat(w.length)).trim();
+let lastSaid=0;
+function addLine(name,text){
+ const t=polite(text);if(!t)return;
+ const p=document.createElement('div'),b=document.createElement('b');b.textContent=polite(name)+': ';p.append(b,t);
+ const log=$('log');log.append(p);while(log.children.length>50)log.firstChild.remove();log.scrollTop=log.scrollHeight;
+ if($('chat').hidden)toast(polite(name)+': '+t)
+}
+function relay(c,d){
+ const now=Date.now();if(now-(c.saidAt||0)<800)return;c.saidAt=now;
+ const m={t:'chat',name:c.info.name,text:polite(d.text)};if(!m.text||(net.open&&!QUICK.includes(m.text)))return;
+ addLine(m.name,m.text);net.conns.forEach(o=>{if(o!==c)send(o,m)})
+}
+const QUICK=['Hi!','Good game','Follow me','Help!','Nice jump','Bye'];
+function speak(raw){
+ const text=polite(raw);
+ if(!net||!text||Date.now()-lastSaid<1000)return;lastSaid=Date.now();
+ const m={t:'chat',name:myName(),text};
+ if(net.hosting)net.conns.forEach(c=>send(c,m));else send(net.conn,m);
+ addLine(m.name,text);$('say').value=''
+}
+$('chatform').onsubmit=e=>{e.preventDefault();if(net&&!net.open)speak($('say').value)};
+$('quick').replaceChildren(...QUICK.map(q=>btn(q,()=>speak(q))));
+$('say').onfocus=()=>{keys={}};
+
+/* ---------- accounts, shop, admin and lobbies ---------- */
+const ADMIN='jt2279474@gmail.com'; /* the real check is in firestore.rules */
+const SHOP={cap:['Cap','#e23b3b',20],tophat:['Top hat','#3a4050',50],horns:['Horns','#ff5a36',80],halo:['Halo','#ffe56b',120],crown:['Crown','#ffc61a',250]};
+const SHAPES=['cap','tophat','horns','halo','crown','star'];
+let db=null,auth=null,user=null,banned=false,profile={coins:0,owned:[],wearing:null},gifts=[],unwatch=[],lastReward=0,isAdmin=false;
+const cleanWear=w=>w&&SHAPES.includes(w.shape)?{shape:w.shape,colour:cleanColour(w.colour)}:null;
+const note=t=>$('authmsg').textContent=t;
+function loadGuest(){
+ let p={};try{p=JSON.parse(localStorage.getItem('blockyard-profile'))||{}}catch(e){}
+ profile={coins:+p.coins||0,owned:Array.isArray(p.owned)?p.owned:[],wearing:cleanWear(p.wearing)};dress()
+}
+function dress(){setHat(hero,profile.wearing);showShop()}
+function saveProfile(changes){
+ if(user&&db)return db.doc('users/'+user.uid).update(changes).catch(()=>toast('That did not save. Try again.'));
+ Object.assign(profile,changes);try{localStorage.setItem('blockyard-profile',JSON.stringify(profile))}catch(e){}dress()
+}
+function reward(found){
+ if(Date.now()-lastReward<60000||testing)return;lastReward=Date.now();
+ const n=Math.min(15,5+found);saveProfile({coins:profile.coins+n});toast('+'+n+' coins for winning')
+}
+function showShop(){
+ $('wallet').textContent='You have '+profile.coins+' coins. Win games to earn more (once a minute).';
+ const rows=Object.entries(SHOP).map(([id,[name,colour,price]])=>({name,shape:id,colour,price,have:profile.owned.includes(id),id}))
+  .concat(gifts.map(g=>({...g,have:true,gift:true})));
+ $('shop').replaceChildren(...rows.map(r=>{
+  const on=profile.wearing&&profile.wearing.shape===r.shape&&profile.wearing.colour===r.colour;
+  const d=document.createElement('div');d.className='card';
+  const sw=document.createElement('span');sw.className='plus';sw.style.color=r.colour;sw.textContent={cap:'🧢',tophat:'🎩',horns:'▲▲',halo:'◯',crown:'♛',star:'★'}[r.shape];
+  const b=document.createElement('b');b.textContent=r.name+(r.gift?' (gift)':'');
+  d.append(sw,b,btn(r.have?(on?'Take off':'Wear'):'Buy · '+r.price,()=>{
+   if(r.have)saveProfile({wearing:on?null:{shape:r.shape,colour:r.colour}});
+   else if(profile.coins<r.price)toast('Not enough coins yet');
+   else saveProfile({coins:profile.coins-r.price,owned:[...profile.owned,r.id]})},r.have?'':'go'));
+  return d}))
+}
+/* online play needs a verified, unbanned account once Firebase is set up */
+function mayPlayOnline(){
+ if(!db)return true;
+ const why=!user?'Sign in to play online.':!user.emailVerified?'Verify your email first, then press "I have verified".':banned?'This account is banned from online play.':'';
+ if(why){say(why);toast(why)}
+ return !why
+}
+function ban(){if(net)lost('This account is banned from online play.')}
+
+/* public lobby list */
+let stopLobbies=null,lobbies=[],shownLobbies='';
+function showLobbies(){
+ const live=lobbies.filter(l=>Date.now()-l.at<90000&&/^[A-Z0-9]{5}$/.test(l.code));
+ /* redraw only on a real change, so a tap is not lost mid-press */
+ const key=JSON.stringify(live.map(l=>[l.code,l.game,l.nick,l.players]));
+ if(key!==shownLobbies){shownLobbies=key;$('lobbies').replaceChildren(...live.map(l=>{
+  const d=document.createElement('div');d.className='map';const b=document.createElement('b');
+  b.textContent=polite(l.game)+' · '+polite(l.nick)+' · '+(+l.players||1)+'/'+LIMIT;
+  d.append(b,btn('Join',()=>{$('room').value=l.code;join()},'go'));return d}))}
+ $('nolobby').textContent=!user?'Sign in to see public lobbies.':live.length?'':'No public lobbies yet. Tap a game and press Host public lobby.'
+}
+function watchLobbies(){
+ if(stopLobbies){stopLobbies();stopLobbies=null}lobbies=[];
+ if(db&&user&&user.emailVerified&&!banned)stopLobbies=db.collection('lobbies').orderBy('at','desc').limit(30).onSnapshot(s=>{
+  lobbies=s.docs.map(d=>{const x=d.data();return{...x,code:d.id,at:x.at&&x.at.toMillis?x.at.toMillis():Date.now()}});showLobbies()},()=>{});
+ showLobbies()
+}
+setInterval(()=>{if(mode==='menu')showLobbies()},15000);
+function advertise(n,game){
+ const ref=db.doc('lobbies/'+n.code);
+ const beat=()=>ref.set({host:user.uid,game:polite(game)||'Game',nick:myName(),players:n.conns.size+1,at:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>toast('Could not list this lobby'));
+ beat();n.beat=setInterval(beat,30000);n.listing=ref
+}
+
+/* admin panel: the database rules only let the admin account write these */
+function showAdmin(){
+ $('adminwrap').hidden=!isAdmin;if(!isAdmin)return;
+ Promise.all([db.collection('users').limit(200).get(),db.collection('bans').get()]).then(([people,bans])=>{
+  const out=new Set(bans.docs.map(d=>d.id));
+  $('people').replaceChildren(...people.docs.map(p=>{
+   const id=p.id,d=document.createElement('div');d.className='map';const b=document.createElement('b');
+   b.textContent=String(p.data().nick||'Player').slice(0,14)+' #'+id.slice(0,5)+(out.has(id)?' (banned)':'');
+   const done=t=>()=>{toast(t);showAdmin()},no=()=>toast('Not allowed. Check your database rules.');
+   d.append(b,btn('Give item',()=>{
+     const item={id:'g'+Date.now(),name:$('giftname').value.trim().slice(0,20)||'Custom item',shape:$('giftshape').value,colour:$('giftcolour').value};
+     db.doc('grants/'+id).set({items:firebase.firestore.FieldValue.arrayUnion(item)},{merge:true}).then(done('Item given'),no)}),
+    btn(out.has(id)?'Unban':'Ban',x=>{
+     if(out.has(id))db.doc('bans/'+id).delete().then(done('Unbanned'),no);
+     else if(x.dataset.sure)db.doc('bans/'+id).set({at:Date.now()}).then(done('Banned'),no);
+     else{x.dataset.sure=1;x.textContent='Tap again to ban'}}));
+   return d}))
+ }).catch(()=>note('Admin list did not load. Check your database rules.'))
+}
+$('refresh').onclick=showAdmin;
+
+function signedIn(u){
+ unwatch.forEach(f=>f());unwatch=[];user=u;banned=false;gifts=[];isAdmin=false;
+ if(net)leave(),menu();
+ $('signedout').hidden=!!u;$('signedin').hidden=!u;$('verified').hidden=!u||u.emailVerified;
+ $('whoami').textContent=u?'Signed in as '+u.email:'';
+ if(u){$('emailform').hidden=true;$('pass').value=''}
+ if(!u){loadGuest();showAdmin();watchLobbies();return}
+ const ref=db.doc('users/'+u.uid),oops=()=>note('Could not load your account. Check your database rules.');
+ ref.get().then(s=>s.exists||ref.set({nick:myName(),coins:0,owned:[],wearing:null})).then(()=>{
+  if(user!==u)return;
+  unwatch.push(ref.onSnapshot(s=>{const d=s.data()||{};profile={coins:+d.coins||0,owned:d.owned||[],wearing:cleanWear(d.wearing)};
+   if(!nick.value&&d.nick)nick.value=d.nick;dress()},oops))
+ }).catch(oops);
+ unwatch.push(db.doc('bans/'+u.uid).onSnapshot(s=>{if(banned===s.exists)return;banned=s.exists;
+  note(banned?'This account is banned from online play.':'');if(banned)ban();watchLobbies()},()=>{}));
+ unwatch.push(db.doc('grants/'+u.uid).onSnapshot(s=>{
+  gifts=((s.data()||{}).items||[]).filter(g=>SHAPES.includes(g.shape)).map(g=>({id:String(g.id),name:String(g.name).slice(0,20),shape:g.shape,colour:cleanColour(g.colour)}));showShop()},()=>{}));
+ isAdmin=u.emailVerified&&String(u.email).toLowerCase()===ADMIN;showAdmin();watchLobbies()
+}
+(()=>{
+ if(!window.FIREBASE_CONFIG||!window.firebase)return;
+ try{firebase.initializeApp(window.FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore()}catch(e){db=null;return}
+ $('account').hidden=false;$('lobbywrap').hidden=false;
+ const WHY={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/email-already-in-use':'That email already has an account. Press Log in.','auth/weak-password':'Use a password of 6 characters or more.','auth/invalid-email':'That email address is not valid.','auth/popup-blocked':'Your browser blocked the Google window. Allow pop-ups and try again.','auth/popup-closed-by-user':'Google sign-in was closed.','auth/unauthorized-domain':'Add this website to Authorized domains in Firebase.','auth/operation-not-allowed':'Turn this sign-in method on in Firebase.','auth/too-many-requests':'Too many tries. Wait a few minutes.'};
+ const fail=e=>note(WHY[e.code]||'Sign-in did not work. Try again.');
+ $('google').onclick=()=>{note('');auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail)};
+ $('emailopen').onclick=()=>$('emailform').hidden=!$('emailform').hidden;
+ $('emailform').onsubmit=e=>{
+  e.preventDefault();note('');const mail=$('email').value.trim(),pw=$('pass').value;
+  if(e.submitter&&e.submitter.value==='up')auth.createUserWithEmailAndPassword(mail,pw).then(c=>c.user.sendEmailVerification()).then(()=>note('Account made. Open the link in your email, then press "I have verified".'),fail);
+  else auth.signInWithEmailAndPassword(mail,pw).catch(fail)
+ };
+ $('forgot').onclick=()=>{const mail=$('email').value.trim();if(!mail){note('Type your email first.');return}
+  auth.sendPasswordResetEmail(mail).then(()=>note('If that email has an account, a reset link is on its way.'),fail)};
+ $('verified').onclick=()=>user.reload().then(()=>user.getIdToken(true)).then(()=>{signedIn(auth.currentUser);note(auth.currentUser.emailVerified?'Email verified.':'Not verified yet. Check your inbox.')},fail);
+ $('out').onclick=()=>auth.signOut();
+ auth.onAuthStateChanged(signedIn)
+})();
+if(!db)loadGuest();
 
 /* ---------- loop ---------- */
 function size(){const w=$('app').clientWidth,h=$('app').clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
