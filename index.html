@@ -100,6 +100,20 @@ body{margin:0}
 #loading .blocks i:nth-child(3){background:#35c46a;animation-delay:.3s}
 @keyframes hop{0%,60%,100%{transform:none}30%{transform:translateY(-18px)}}
 @media(prefers-reduced-motion:reduce){#loading .blocks i{animation:none}}
+#cross{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0008;pointer-events:none}
+#scriptbox{position:absolute;z-index:20;left:50%;top:max(10px,env(safe-area-inset-top,0px));bottom:10px;transform:translateX(-50%);width:min(620px,calc(100% - 20px));box-sizing:border-box;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#scriptbox[hidden]{display:none}
+#app:has(#scriptbox:not([hidden])) .bar{visibility:hidden}
+#scriptbox>*{flex:none}#scriptbox h2{margin:0}
+#code2{width:100%;box-sizing:border-box;min-height:220px;height:45%;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;user-select:text;-webkit-user-select:text;white-space:pre;tab-size:2}
+#scripterr{margin:0;min-height:1.2em}
+#profcard{text-align:center}#profcard .row{justify-content:center}
+#avatar,.avatar{display:block;width:220px;max-width:100%;aspect-ratio:1;margin:0 auto;border-radius:14px;background:var(--card)}
+#pbio,.bio{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.mut{color:var(--mut);margin:2px 0}.pill{display:inline-block;padding:6px 14px;border-radius:20px;background:var(--card)}
+#profform label{display:block;margin:10px 0}#profform input,#profform textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;user-select:text;-webkit-user-select:text;resize:vertical}
+#dbox .row{margin-top:8px}
+#dbox img.avatar{width:220px;height:220px;aspect-ratio:1;object-fit:contain}
 </style>
 </head>
 <body>
@@ -112,7 +126,7 @@ window.slowLoad=setTimeout(()=>{document.getElementById('loadtext').textContent=
 <canvas id="c"></canvas>
 <div id="menu">
 <header id="bar"><h1>Blockyard</h1><input id="search" type="search" placeholder="Search games" aria-label="Search games"><button id="me"><span id="dot"></span><span id="mename">Player</span></button></header>
-<nav id="nav" aria-label="Main"><button data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button data-page="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Play</span></button><button data-page="create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg><span>Create</span></button><button data-page="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1 13H5zM9 8a3 3 0 016 0"/></svg><span>Shop</span></button><button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4"/></svg><span>Settings</span></button></nav>
+<nav id="nav" aria-label="Main"><button data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button data-page="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Play</span></button><button data-page="create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg><span>Create</span></button><button data-page="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1 13H5zM9 8a3 3 0 016 0"/></svg><span>Shop</span></button><button data-page="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></button><button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4"/></svg><span>Settings</span></button></nav>
 <main id="pages"><div class="sheet">
 <p id="net" role="status"></p>
 <section data-page="home">
@@ -135,9 +149,28 @@ window.slowLoad=setTimeout(()=>{document.getElementById('loadtext').textContent=
 <div class="row"><button id="imp">Import</button><button id="copy">Copy code</button><span id="msg" role="status"></span></div>
 </section>
 <section data-page="shop" hidden><h2>Shop</h2><p id="wallet"></p><div class="row" id="shoptabs"><button data-tab="hat">Hats</button><button data-tab="face">Face</button><button data-tab="back">Back</button><button data-tab="mine">Owned</button></div><p id="noitems" hidden>Nothing here yet.</p><div id="shop" class="grid"></div></section>
+<section data-page="profile" hidden>
+<div id="profcard" class="box">
+<img id="avatar" alt="Your player">
+<h2 id="pname">Player</h2><p id="puser" class="mut"></p>
+<p><span class="pill" id="pfriends" hidden></span></p>
+<p id="pbio"></p>
+<div class="row"><button id="editlook" class="go">Edit appearance</button><button id="editprof">Edit profile</button></div>
+</div>
+<div id="lookbox" hidden><h2>Appearance</h2><div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="12"><label for="color">Top</label><input type="color" id="color" value="#8b5cf6"><label for="legsc">Legs</label><input type="color" id="legsc"><label for="skinc">Head and hands</label><input type="color" id="skinc"></div><div class="row"><button id="toshop">Hats and items</button></div></div>
+<form id="profform" hidden><h2>Edit profile</h2>
+<label>Username<input id="funame" maxlength="20" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="letters, numbers and _"></label>
+<label>Display name<input id="fdisplay" maxlength="14" autocomplete="off" placeholder="What people see in games"></label>
+<label>Bio<textarea id="fbio" maxlength="200" rows="3" placeholder="Say something about yourself. Do not put personal details here."></textarea></label>
+<p id="proferr" role="status"></p>
+<div class="row"><button class="go">Save profile</button><button type="button" id="profcancel">Cancel</button></div>
+</form>
+<div id="friendwrap" hidden><h2>Friends</h2>
+<form class="row" id="addform"><input id="addname" maxlength="21" placeholder="Their @username" aria-label="Friend's username" autocapitalize="off" autocomplete="off" autocorrect="off"><button class="go">Add friend</button></form>
+<div id="requests"></div><div id="friendlist"></div></div>
+</section>
 <section data-page="settings" hidden>
 <h2>Appearance</h2><div class="row" id="themes"><button data-theme-pick="system">Match device</button><button data-theme-pick="light">Light</button><button data-theme-pick="dark">Dark</button></div>
-<h2>Your player</h2><div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="12"><label for="color">Top</label><input type="color" id="color" value="#8b5cf6"><label for="legsc">Legs</label><input type="color" id="legsc"><label for="skinc">Head and hands</label><input type="color" id="skinc"></div>
 <h2>Account</h2><p id="noacct">Sign-in is loading.</p>
 <div id="account" hidden>
 <div class="row" id="signedout"><button id="google">Continue with Google</button><button id="emailopen">Use email</button></div>
@@ -157,6 +190,20 @@ window.slowLoad=setTimeout(()=>{document.getElementById('loadtext').textContent=
 <div class="bar" id="editbar" hidden></div>
 <div id="stick" hidden><div id="knob"></div></div>
 <button id="jump" class="go" hidden>Jump</button>
+<div id="cross" hidden aria-hidden="true"></div>
+<div id="scriptbox" class="box" hidden role="dialog" aria-label="Game script">
+<h2>Game script</h2>
+<div class="row"><select id="examples" aria-label="Add an example"><option value="">Add an example…</option></select></div>
+<textarea id="code2" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="5000" aria-label="Script" placeholder='say("Hello!")'></textarea>
+<p id="scripterr" role="status"></p>
+<div class="row"><button id="ssave" class="go">Save</button><button id="scheck">Check</button><button id="scancel">Cancel</button></div>
+<details><summary>What you can write</summary>
+<p><b>Events:</b> onStart(), onTouch(block, x, y, z) when you stand on or bump into a solid block, onCoin(count), onDeath(count)</p>
+<p><b>Commands:</b> say(text), wait(seconds), setBlock(x, y, z, name), getBlock(x, y, z), teleport(x, y, z), setSpeed(n), setJump(n), setGravity(n), kill(), win(), random(a, b), floor(n), coins(), time(), deaths(), playerX(), playerY(), playerZ()</p>
+<p><b>Block names:</b> air, grass, stone, wood, brick, glass, lava, bounce, coin, start, goal, checkpoint, speed, ice, sand, snow, purple, black</p>
+<p><b>Language:</b> variables, if, while, for, functions. There are no tables yet. Normal speed is 5.2, jump 8.6, gravity 22.</p>
+</details>
+</div>
 <div id="win" class="box" hidden></div>
 <div id="chat" class="box" hidden><div id="log" role="log"></div><div class="row" id="quick" hidden></div><form id="chatform"><input id="say" maxlength="100" placeholder="Say something" aria-label="Chat message" autocomplete="off" enterkeyhint="send"><button class="go">Send</button></form></div>
 <div id="toast" class="chip" role="status" hidden></div>
@@ -212,7 +259,9 @@ function clean(m){
   const a=k.split(',').map(Number);
   if(a.length===3&&a.every(Number.isInteger)&&a[0]>=0&&a[0]<W&&a[1]>=0&&a[1]<H&&a[2]>=0&&a[2]<W&&TYPES[t]&&n++<MAX)b[a.join(',')]=+t;
  }
- return{name:String(m.name||'My map').slice(0,30),ground:['grass','lava','sky'].includes(m.ground)?m.ground:'grass',b}
+ const out={name:String(m.name||'My map').slice(0,30),ground:['grass','lava','sky'].includes(m.ground)?m.ground:'grass',b};
+ if(typeof m.script==='string'&&m.script.trim())out.script=m.script.slice(0,5000);
+ return out
 }
 /* ---------- 3D ---------- */
 let renderer;
@@ -419,6 +468,7 @@ async function publish(m){
 }
 const unpublish=id=>db.doc('games/'+id).delete().then(()=>{toast('Removed');showAdmin()},()=>toast('Could not remove it.'));
 function menu(){
+ restoreMap();setShift(false);$('scriptbox').hidden=true;
  leave();hud();mode='menu';hero.visible=false;$('menu').hidden=false;
  shut();
  const built=samples();
@@ -438,6 +488,7 @@ $('copy').onclick=()=>{const t=$('code'),fail=()=>{t.focus();t.select();$('msg')
  try{navigator.clipboard.writeText(t.value).then(()=>$('msg').textContent='Copied.',fail)}catch(e){fail()}};
 
 function edit(reset){
+ restoreMap();setShift(false);
  hud();mode='build';taken.clear();hero.visible=false;$('menu').hidden=true;$('top').hidden=$('tools').hidden=false;
  if(reset){focus.set(16,1,16);dist=24;pitch=.8;yaw=.7;undos=[];redos=[];brush='one'}
  $('editbar').hidden=false;
@@ -446,7 +497,7 @@ function edit(reset){
  const g=document.createElement('select');g.setAttribute('aria-label','Ground');
  [['grass','Grass floor'],['lava','Lava floor'],['sky','No floor']].forEach(([v,t])=>g.add(new Option(t,v)));
  g.value=map.ground;g.onchange=()=>{map.ground=g.value;save();draw();g.blur()};
- $('top').append(btn('Menu',menu),name,g,btn('Test',()=>{testing=true;isSample=false;play()},'go'));
+ $('top').append(btn('Menu',menu),name,g,btn('Script',openScript),btn('Test',()=>{testing=true;isSample=false;play()},'go'));
  TYPES.map((x,i)=>i).forEach(t=>{
   const b=btn('',()=>{tool=t;[...$('tools').children].forEach((c,i)=>c.classList.toggle('on',i===t))});
   const s=document.createElement('span');s.className='sw';s.style.background=t?TYPES[t][1]:'transparent';if(!t)s.textContent='✕';
@@ -461,21 +512,248 @@ function edit(reset){
  count();draw()
 }
 
+/* ---------- game scripts: a small Lua-style language ----------
+   Scripts come from other players, so they are never run as JavaScript.
+   They can only reach the functions handed to them. */
+const KEYWORDS=new Set('and break do else elseif end false for function if local nil not or return then true while'.split(' '));
+const fail=(line,msg)=>{const e=new Error(msg);e.line=line;e.script=true;throw e};
+function lex(src){
+ const out=[];let i=0,line=1;
+ const re=/(--[^\n]*)|(\s+)|(\d+(?:\.\d+)?)|([A-Za-z_]\w*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(==|~=|!=|<=|>=|\.\.|[-+*\/%<>=(),;])/y;
+ while(i<src.length){
+  re.lastIndex=i;const m=re.exec(src);
+  if(!m)fail(line,'I do not understand "'+src[i]+'"');
+  i=re.lastIndex;
+  if(m[2])line+=m[2].split('\n').length-1;
+  else if(m[3])out.push({t:'num',v:+m[3],line});
+  else if(m[4])out.push({t:KEYWORDS.has(m[4])?m[4]:'name',v:m[4],line});
+  else if(m[5])out.push({t:'str',v:m[5].slice(1,-1).replace(/\\(.)/g,(a,c)=>c==='n'?'\n':c),line});
+  else if(m[6])out.push({t:m[6]==='!='?'~=':m[6],line});
+ }
+ out.push({t:'eof',line});return out
+}
+const PREC={or:1,and:2,'==':3,'~=':3,'<':3,'>':3,'<=':3,'>=':3,'..':4,'+':5,'-':5,'*':6,'/':6,'%':6};
+function parse(src){
+ const toks=lex(src);let p=0,depth=0;
+ const peek=()=>toks[p],next=()=>toks[p++],take=t=>peek().t===t&&next();
+ const need=(t,what)=>take(t)||fail(peek().line,'Expected '+(what||'"'+t+'"'));
+ const deeper=()=>{if(++depth>60)fail(peek().line,'This is nested too deeply')};
+ const block=()=>{const list=[];deeper();while(!['eof','end','else','elseif'].includes(peek().t)){const s=statement();if(s)list.push(s)}depth--;return list};
+ const params=()=>{need('(');const a=[];if(!take(')')){do a.push(need('name','a name').v);while(take(','));need(')')}return a};
+ const body=()=>{const a=params(),b=block();need('end','"end" to close the function');return{params:a,body:b}};
+ function statement(){
+  const tk=peek(),line=tk.line;
+  if(take(';'))return null;
+  if(take('local')){
+   if(take('function')){const name=need('name','a function name').v;return{k:'local',name,value:{k:'func',...body()},line}}
+   const name=need('name','a name').v;return{k:'local',name,value:take('=')?expr():{k:'lit',v:null},line}}
+  if(take('function')){const name=need('name','a function name').v;return{k:'set',name,value:{k:'func',...body()},line}}
+  if(take('if')){
+   const arms=[];let other=[];
+   do{const c=expr();need('then');arms.push([c,block()])}while(take('elseif'));
+   if(take('else'))other=block();need('end','"end" to close the if');return{k:'if',arms,other,line}}
+  if(take('while')){const c=expr();need('do');const b=block();need('end','"end" to close the while');return{k:'while',c,b,line}}
+  if(take('for')){const name=need('name','a name').v;need('=');const from=expr();need(',');const to=expr(),by=take(',')?expr():{k:'lit',v:1};
+   need('do');const b=block();need('end','"end" to close the for');return{k:'for',name,from,to,by,b,line}}
+  if(take('return'))return{k:'return',value:['end','else','elseif','eof',';'].includes(peek().t)?{k:'lit',v:null}:expr(),line};
+  if(take('break'))return{k:'break',line};
+  if(tk.t==='name'&&toks[p+1].t==='='){p+=2;return{k:'set',name:tk.v,value:expr(),line}}
+  const e=expr();if(e.k!=='call')fail(line,'This line does not do anything');return{k:'do',e,line}
+ }
+ function expr(min=1){
+  deeper();let left=unary();
+  for(;;){const op=peek().t,pr=PREC[op];if(!pr||pr<min)break;const line=next().line;left={k:'op',op,a:left,b:expr(op==='..'?pr:pr+1),line}}
+  depth--;return left
+ }
+ function unary(){
+  const t=next(),line=t.line;let e;
+  if(t.t==='not'||t.t==='-')return{k:'un',op:t.t,a:expr(7),line};
+  if(t.t==='num'||t.t==='str')e={k:'lit',v:t.v};
+  else if(t.t==='true'||t.t==='false')e={k:'lit',v:t.t==='true'};
+  else if(t.t==='nil')e={k:'lit',v:null};
+  else if(t.t==='function')e={k:'func',...body()};
+  else if(t.t==='name')e={k:'var',name:t.v,line};
+  else if(t.t==='('){e=expr();need(')')}
+  else fail(line,t.t==='eof'?'The script ends too soon':'I did not expect "'+t.t+'" here');
+  while(peek().t==='('){const l=next().line,args=[];if(!take(')')){do args.push(expr());while(take(','));need(')')}e={k:'call',f:e,args,line:l}}
+  return e
+ }
+ const tree=block();if(peek().t!=='eof')fail(peek().line,'There is an extra "'+peek().t+'"');return tree
+}
+/* runs the tree. Every function is a generator, so wait() can pause it. */
+function runtime(tree,api){
+ const root={vars:new Map(Object.entries(api)),up:null},globals={vars:new Map(),up:root};
+ let fuel=0,calls=0,threads=[];
+ /* every top-level "function onSomething" is kept, so two can listen for the same event */
+ const handlers=tree.filter(t=>t.k==='set'&&t.value.k==='func'&&/^on[A-Z]/.test(t.name)).map(t=>({name:t.name,f:{params:t.value.params,body:t.value.body,scope:globals}}));
+ const find=(s,n)=>{while(s&&!s.vars.has(n))s=s.up;return s};
+ const burn=line=>{if(--fuel<0)fail(line,'The script ran too long without wait()')};
+ const truthy=v=>v!==null&&v!==false&&v!==undefined;
+ const num=(v,line)=>typeof v==='number'?v:fail(line,'That needs a number');
+ const str=v=>v===null||v===undefined?'nil':typeof v==='object'||typeof v==='function'?'function':String(v);
+ function* ev(e,s){
+  burn(e.line);
+  switch(e.k){
+   case'lit':return e.v;
+   case'var':{const f=find(s,e.name);return f?f.vars.get(e.name):null}
+   case'func':return{params:e.params,body:e.body,scope:s};
+   case'un':{const a=yield*ev(e.a,s);return e.op==='not'?!truthy(a):-num(a,e.line)}
+   case'op':{
+    const a=yield*ev(e.a,s);
+    if(e.op==='and')return truthy(a)?yield*ev(e.b,s):a;
+    if(e.op==='or')return truthy(a)?a:yield*ev(e.b,s);
+    const b=yield*ev(e.b,s),l=e.line;
+    switch(e.op){
+     case'==':return a===b;case'~=':return a!==b;
+     case'..':{const t=str(a)+str(b);if(t.length>500)fail(l,'That text is too long');return t}
+     case'+':return num(a,l)+num(b,l);case'-':return num(a,l)-num(b,l);case'*':return num(a,l)*num(b,l);
+     case'/':return num(a,l)/num(b,l);case'%':{const x=num(a,l),y=num(b,l);return x-Math.floor(x/y)*y}
+    }
+    if(typeof a!==typeof b||(typeof a!=='number'&&typeof a!=='string'))fail(l,'Those two cannot be compared');
+    return e.op==='<'?a<b:e.op==='>'?a>b:e.op==='<='?a<=b:a>=b
+   }
+   case'call':{
+    const f=yield*ev(e.f,s),args=[];for(const a of e.args)args.push(yield*ev(a,s));
+    if(f&&f.wait){yield Math.max(.03,Math.min(600,num(args[0]===undefined?.03:args[0],e.line)));return null}
+    if(typeof f==='function'){const r=f(e.line,...args);return r===undefined?null:r}
+    if(!f||!f.body)fail(e.line,(e.f.name?'"'+e.f.name+'"':'That')+' is not a function');
+    return yield*invoke(f,args,e.line)
+   }
+  }
+ }
+ function* invoke(f,args,line){
+  if(++calls>60){calls=0;fail(line,'Functions are calling each other too deeply')}
+  const s={vars:new Map(f.params.map((n,i)=>[n,i<args.length?args[i]:null])),up:f.scope};
+  const r=yield*exec(f.body,s);calls--;return r&&r.type==='return'?r.value:null
+ }
+ function* exec(list,s){
+  for(const st of list){
+   burn(st.line);
+   switch(st.k){
+    case'local':{if(st.value.k==='func')s.vars.set(st.name,null);s.vars.set(st.name,yield*ev(st.value,s));break}
+    case'set':{const v=yield*ev(st.value,s),f=find(s,st.name);(f&&f!==root?f:globals).vars.set(st.name,v);break}
+    case'do':yield*ev(st.e,s);break;
+    case'return':return{type:'return',value:yield*ev(st.value,s)};
+    case'break':return{type:'break'};
+    case'if':{let body=st.other;for(const [c,b] of st.arms)if(truthy(yield*ev(c,s))){body=b;break}
+     const r=yield*exec(body,{vars:new Map(),up:s});if(r)return r;break}
+    case'while':while(truthy(yield*ev(st.c,s))){burn(st.line);const r=yield*exec(st.b,{vars:new Map(),up:s});if(r){if(r.type==='return')return r;break}}break;
+    case'for':{const a=num(yield*ev(st.from,s),st.line),b=num(yield*ev(st.to,s),st.line),c=num(yield*ev(st.by,s),st.line);
+     if(!c)fail(st.line,'A for loop cannot step by 0');
+     for(let i=a;c>0?i<=b:i>=b;i+=c){burn(st.line);const r=yield*exec(st.b,{vars:new Map([[st.name,i]]),up:s});if(r){if(r.type==='return')return r;break}}break}
+   }
+  }
+ }
+ const start=gen=>{if(threads.length<40)threads.push({gen,sleep:0})};
+ return{
+  begin(){start(exec(tree,globals));this.fire('onStart')},
+  fire(name,...args){for(const h of handlers)if(h.name===name)start(invoke(h.f,args,0))},
+  /* wake whatever is due; fuel is shared so one frame can never hang */
+  tick(dt){
+   fuel=20000;
+   for(const th of [...threads]){
+    th.sleep-=dt;if(th.sleep>0)continue;
+    calls=0;const r=th.gen.next();
+    if(r.done)threads.splice(threads.indexOf(th),1);else th.sleep=r.value
+   }
+  }
+ }
+}
+
+/* what a game script is allowed to do */
+let sim=null,base=null,walkSpeed=5.2,jumpPower=8.6,pull=22,redraw=false,touching=new Set();
+const BLOCKS=['air',...TYPES.slice(1).map(t=>t[0].toLowerCase())];
+function scriptSay(e){sim=null;toast('Script error'+(e.line?' on line '+e.line:'')+': '+(e.script?e.message:'something went wrong'))}
+function scriptApi(){
+ const n=(l,v)=>typeof v==='number'&&isFinite(v)?v:fail(l,'That needs a number');
+ const clamp=(l,v,lo,hi)=>Math.max(lo,Math.min(hi,n(l,v)));
+ const cell=(l,x,y,z)=>{const a=[x,y,z].map(v=>Math.floor(n(l,v)));return a[0]>=0&&a[0]<W&&a[1]>=0&&a[1]<H&&a[2]>=0&&a[2]<W?a.join(','):null};
+ const text=(l,...a)=>{const t=polite(a.map(v=>v===null?'nil':typeof v==='object'?'function':String(v)).join(' ').slice(0,100));if(t)toast('Game: '+t)};
+ let filled=Object.keys(map.b).length;
+ return{
+  say:text,print:text,wait:{wait:true},
+  setBlock:(l,x,y,z,name)=>{
+   const t=BLOCKS.indexOf(String(name).toLowerCase());if(t<0)fail(l,'There is no block called "'+String(name).slice(0,20)+'"');
+   const k=cell(l,x,y,z);if(!k)return;
+   if(t&&!map.b[k]){if(filled>=MAX)fail(l,'Too many blocks');filled++}else if(!t&&map.b[k])filled--;
+   put(k,t);taken.delete(k);redraw=true},
+  getBlock:(l,x,y,z)=>{const k=cell(l,x,y,z);return BLOCKS[k&&!taken.has(k)&&map.b[k]||0]},
+  teleport:(l,x,y,z)=>{P.x=clamp(l,x,R,W-R);P.y=clamp(l,y,0,H+10);P.z=clamp(l,z,R,W-R);P.vx=P.vy=P.vz=0},
+  setSpeed:(l,v)=>{walkSpeed=clamp(l,v,0,30)},setJump:(l,v)=>{jumpPower=clamp(l,v,0,30)},setGravity:(l,v)=>{pull=clamp(l,v,1,60)},
+  kill:()=>{die()},win:()=>{finish()},
+  coins:()=>coins,time:()=>Math.round(time*10)/10,deaths:()=>deaths,
+  playerX:()=>Math.floor(P.x),playerY:()=>Math.floor(P.y),playerZ:()=>Math.floor(P.z),
+  random:(l,a,b)=>{a=Math.ceil(n(l,a));b=Math.floor(n(l,b));return a+Math.floor(Math.random()*(b-a+1))},
+  floor:(l,v)=>Math.floor(n(l,v))
+ }
+}
+function fire(name,...args){if(sim)sim.fire(name,...args)}
+function tickScript(dt){
+ if(sim&&!done)try{sim.tick(dt)}catch(e){scriptSay(e)}
+ if(redraw){redraw=false;total=coins+Object.keys(map.b).filter(k=>map.b[k]===COIN&&!taken.has(k)).length;draw()}
+}
+function startScript(){
+ walkSpeed=5.2;jumpPower=8.6;pull=22;sim=null;redraw=false;touching=new Set();
+ if(!map.script)return;
+ try{sim=runtime(parse(map.script),scriptApi());sim.begin()}catch(e){scriptSay(e)}
+ tickScript(0)
+}
+/* scripts change a copy, never the saved map */
+function restoreMap(){sim=null;if(base){map=base;base=null}}
+
+/* ---------- shift lock: camera over the shoulder, player faces where you look ---------- */
+let shiftLock=false;
+function setShift(on){
+ shiftLock=on;$('cross').hidden=!on;
+ const b=$('shiftbtn');if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+ if(on&&matchMedia('(pointer:fine)').matches&&cv.requestPointerLock){try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+ else if(!on&&document.pointerLockElement===cv)document.exitPointerLock()
+}
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&shiftLock&&hadLock)setShift(false);hadLock=document.pointerLockElement===cv});
+let hadLock=false;
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==cv)return;yaw-=e.movementX*.004;pitch=Math.max(.05,Math.min(1.45,pitch+e.movementY*.003))});
+addEventListener('keydown',e=>{if(mode==='play'&&!e.repeat&&(e.code==='ShiftLeft'||e.code==='ShiftRight')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))setShift(!shiftLock)});
+
+/* ---------- script editor ---------- */
+const EXAMPLES={
+ 'Welcome message':'-- runs when the game starts\nsay("Welcome! Find all the coins.")\n',
+ 'Super jump pad':'-- touch a gold block to move faster and jump higher\nfunction onTouch(block, x, y, z)\n  if block == "speed" then\n    setJump(14)\n    say("Super jump!")\n    wait(5)\n    setJump(8.6)\n  end\nend\n',
+ 'Disappearing blocks':'-- purple blocks vanish shortly after you step on them\nfunction onTouch(block, x, y, z)\n  if block == "purple" then\n    wait(0.6)\n    setBlock(x, y, z, "air")\n    wait(3)\n    setBlock(x, y, z, "purple")\n  end\nend\n',
+ 'Blinking lava':'-- change the numbers to where you want the lava\nwhile true do\n  for x = 14, 18 do setBlock(x, 0, 12, "lava") end\n  wait(2)\n  for x = 14, 18 do setBlock(x, 0, 12, "air") end\n  wait(2)\nend\n',
+ 'Coin message':'function onCoin(count)\n  say("Coins: " .. count)\nend\n'
+};
+function openScript(){
+ $('code2').value=map.script||'';$('scripterr').textContent='';$('scriptbox').hidden=false
+}
+function checkScript(){
+ const src=$('code2').value;
+ try{if(src.length>5000)throw new Error('Scripts can be up to 5000 characters');parse(src);$('scripterr').textContent='No mistakes found.';return true}
+ catch(e){$('scripterr').textContent=(e.line?'Line '+e.line+': ':'')+e.message;return false}
+}
+$('examples').append(...Object.keys(EXAMPLES).map(k=>new Option(k,k)));
+$('examples').onchange=()=>{const k=$('examples').value;if(!k)return;$('code2').value=($('code2').value.trim()?$('code2').value.trimEnd()+'\n\n':'')+EXAMPLES[k];$('examples').value=''};
+$('scheck').onclick=checkScript;
+$('ssave').onclick=()=>{if(!checkScript())return;const v=$('code2').value;if(v.trim())map.script=v;else delete map.script;save();$('scriptbox').hidden=true;toast('Script saved. Press Test to try it.')};
+$('scancel').onclick=()=>$('scriptbox').hidden=true;
+
 /* ---------- playing ---------- */
 const P={x:0,y:0,z:0,vx:0,vy:0,vz:0,on:false},move={x:0,y:0};
 let keys={},jumpHeld=false,coins=0,total=0,time=0,done=false,deaths=0,spawn;
 function play(){
+ if(base)map=base;base=null;sim=null;
+ if(map.script){base=map;map={...map,b:{...map.b}}}
  hud();mode='play';$('menu').hidden=true;$('top').hidden=false;$('jump').hidden=!matchMedia('(pointer:coarse)').matches;hero.visible=true;
  taken=new Set();coins=0;time=0;deaths=0;done=false;
  total=Object.values(map.b).filter(t=>t===COIN).length;
  const s=Object.keys(map.b).find(k=>map.b[k]===START);
  spawn=s?s.split(',').map(Number):[16,H,16];
  $('top').append(btn(testing?'Back to building':'Menu',()=>testing?edit(false):menu()),btn('Restart',play));
+ const sl=btn('Shift lock',()=>setShift(!shiftLock),shiftLock?'on':'');sl.id='shiftbtn';sl.setAttribute('aria-pressed',shiftLock);$('top').append(sl);
  const c=document.createElement('span');c.className='chip';c.id='score';$('top').append(c);
- if(net){$('quick').hidden=!net.open;$('chatform').hidden=!!net.open;const r=document.createElement('span');r.className='chip';r.id='who';$('top').append(r,btn('Chat',()=>$('chat').hidden=!$('chat').hidden),btn('Copy invite',()=>{
+ if(net){$('quick').hidden=false;$('chatform').hidden=false;const r=document.createElement('span');r.className='chip';r.id='who';$('top').append(r,btn('Players',showPlayers),btn('Chat',()=>$('chat').hidden=!$('chat').hidden),btn('Copy invite',()=>{
   const link=location.href.split('#')[0]+'#room='+net.code;
   try{navigator.clipboard.writeText(link).then(()=>toast('Invite link copied'),()=>toast(link))}catch(e){toast(link)}}));who()}
- respawn();yaw=map.name.startsWith('Lava hop')?-Math.PI/2:map.name.startsWith('Lava Parkour')?Math.PI:0;pitch=.45;dist=8;draw()
+ respawn();yaw=map.name.startsWith('Lava hop')?-Math.PI/2:map.name.startsWith('Lava Parkour')?Math.PI:0;pitch=.45;dist=8;draw();startScript()
 }
 let boost=0,onIce=false;
 function respawn(){boost=0;onIce=false;P.x=spawn[0]+.5;P.y=spawn[1]+1.01;P.z=spawn[2]+.5;P.vx=P.vy=P.vz=0}
@@ -487,7 +765,7 @@ function overlap(fn){
  for(let z=Math.floor(P.z-R);z<=Math.floor(P.z+R);z++){const t=at(x,y,z);if(t)fn(t,x,y,z)}
 }
 function hits(){let h=false;overlap(t=>{if(solid(t))h=true});return h||P.x<R||P.x>W-R||P.z<R||P.z>W-R}
-function die(){deaths++;respawn()}
+function die(){deaths++;respawn();fire('onDeath',deaths)}
 function step(dt){
  if(done)return;time+=dt;
  let ix=move.x+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowLeft)?1:0);
@@ -495,10 +773,10 @@ function step(dt){
  const l=Math.hypot(ix,iz);if(l>1){ix/=l;iz/=l}
  const c=Math.cos(yaw),s=Math.sin(yaw);
  boost=Math.max(0,boost-dt);
- const fast=boost>0?10:5.2,grip=onIce?Math.min(1,dt*2):1;
+ const fast=boost>0?Math.max(10,walkSpeed*1.9):walkSpeed,grip=onIce?Math.min(1,dt*2):1;
  P.vx+=((ix*c+iz*s)*fast-P.vx)*grip;P.vz+=((iz*c-ix*s)*fast-P.vz)*grip;
- if(P.on&&(keys.Space||jumpHeld))P.vy=8.6;
- P.vy=Math.max(P.vy-22*dt,-20);P.on=false;
+ if(P.on&&(keys.Space||jumpHeld))P.vy=jumpPower;
+ P.vy=Math.max(P.vy-pull*dt,-20);P.on=false;
  let touched=[];
  for(const a of ['x','z','y']){
   const v=P['v'+a]*dt,old=P[a];P[a]+=v;
@@ -509,6 +787,11 @@ function step(dt){
  }
  if(map.ground!=='sky'&&P.y<=0){P.y=0;P.vy=0;P.on=true;if(map.ground==='lava')return die()}
  if(P.y<-8)return die();
+ if(sim){
+  const now=new Set();
+  for(const o of touched){const k=o.x+','+o.y+','+o.z+','+o.t;if(!now.has(k)){now.add(k);if(!touching.has(k))fire('onTouch',BLOCKS[o.t],o.x,o.y,o.z)}}
+  touching=now
+ }
  if(touched.some(o=>o.t===LAVA))return die();
  if(touched.some(o=>o.t===BOUNCE&&o.under)){P.vy=15;P.on=false}
  const below=touched.filter(o=>o.under);
@@ -518,14 +801,18 @@ function step(dt){
  if(cp&&String(spawn)!==String([cp.x,cp.y,cp.z])){spawn=[cp.x,cp.y,cp.z];toast('Checkpoint saved')}
  let changed=false,win=false;
  overlap((t,x,y,z)=>{const k=x+','+y+','+z;
-  if(t===COIN&&!taken.has(k)){taken.add(k);coins++;changed=true}
+  if(t===COIN&&!taken.has(k)){taken.add(k);coins++;changed=true;fire('onCoin',coins)}
   if(t===GOAL&&coins===total)win=true});
  if(changed)draw();
- if(l>.1)hero.rotation.y=Math.atan2(P.vx,P.vz);
+ if(shiftLock)hero.rotation.y=yaw+Math.PI;else if(l>.1)hero.rotation.y=Math.atan2(P.vx,P.vz);
  walk(hero,time,l>.1&&P.on?1:0);
  $('score').textContent='Coins '+coins+'/'+total+' · '+time.toFixed(1)+'s · Falls '+deaths;
- if(win){done=true;announce(time);reward(coins);const w=$('win');w.hidden=false;const h=document.createElement('h2');h.textContent='You win!';const p=document.createElement('p');p.textContent=time.toFixed(1)+' seconds, '+deaths+' falls';
-  w.replaceChildren(h,p,btn('Play again',play,'go'),' ',btn(testing?'Back to building':'Menu',()=>testing?edit(false):menu()))}
+ if(win)finish()
+}
+function finish(){
+ if(done)return;
+ done=true;announce(time);reward(coins);const w=$('win');w.hidden=false;const h=document.createElement('h2');h.textContent='You win!';const p=document.createElement('p');p.textContent=time.toFixed(1)+' seconds, '+deaths+' falls';
+  w.replaceChildren(h,p,btn('Play again',play,'go'),' ',btn(testing?'Back to building':'Menu',()=>testing?edit(false):menu()))
 }
 
 /* ---------- building ---------- */
@@ -630,7 +917,7 @@ function upsert(id,p){
  let o=net.others.get(id);
  if(!o){o={mesh:robot(cleanColour(p.colour)),name:cleanName(p.name),colour:cleanColour(p.colour)};o.mesh.add(tag(o.name));o.mesh.position.set(num(p.x),num(p.y),num(p.z));scene.add(o.mesh);net.others.set(id,o)}
  const w=cleanWear(p.wear),ws=JSON.stringify(w);if(ws!==o.wear){o.wear=ws;dressUp(o.mesh,w)}
- o.x=num(p.x);o.y=num(p.y);o.z=num(p.z);o.r=Number.isFinite(p.r)?p.r:0;who()
+ o.uid=isUid(p.uid)?p.uid:'';o.x=num(p.x);o.y=num(p.y);o.z=num(p.z);o.r=Number.isFinite(p.r)?p.r:0;who()
 }
 function drop(id){const o=net&&net.others.get(id);if(!o)return;scene.remove(o.mesh);net.others.delete(id);toast(o.name+' left');who()}
 function who(){const e=$('who');if(e&&net)e.textContent='Room '+net.code+' · '+(net.others.size+1)+' playing'}
@@ -689,7 +976,7 @@ function host(m,open){
  });
  function seat(c,d){
   if(n.conns.size>=LIMIT-1){send(c,{t:'full'});return}
-  c.info={name:cleanName(d.name),colour:cleanColour(d.colour)};n.conns.set(c.peer,c);
+  c.info={name:cleanName(d.name),colour:cleanColour(d.colour),uid:db?String(d.uid):''};n.conns.set(c.peer,c);
   send(c,{t:'welcome',map:hosted,id:c.peer,open:n.open});toast(c.info.name+' joined')
  }
  /* with accounts on, a guest must prove who they are through the database */
@@ -706,8 +993,8 @@ function host(m,open){
  }
  n.timer=setInterval(()=>{
   if(!n.conns.size)return;
-  const all=[{id:'host',name:myName(),colour:colorIn.value,...me()}];
-  n.others.forEach((o,id)=>all.push({id,name:o.name,colour:o.colour,wear:JSON.parse(o.wear||'null'),x:o.x,y:o.y,z:o.z,r:o.r}));
+  const all=[{id:'host',uid:user?user.uid:'',name:myName(),colour:colorIn.value,...me()}];
+  n.others.forEach((o,id)=>all.push({id,uid:o.uid,name:o.name,colour:o.colour,wear:JSON.parse(o.wear||'null'),x:o.x,y:o.y,z:o.z,r:o.r}));
   n.conns.forEach(c=>send(c,{t:'state',p:all}))
  },66)
 }
@@ -734,7 +1021,7 @@ function join(){
     d.p.slice(0,LIMIT).forEach(p=>{if(p&&p.id!==myId){seen.add(p.id);upsert(p.id,p)}});
     [...n.others.keys()].forEach(id=>{if(!seen.has(id))drop(id)})}
    else if(d.t==='win')won(d);
-   else if(d.t==='chat'&&(!n.open||QUICK.includes(d.text)))addLine(d.name,d.text)
+   else if(d.t==='chat')addLine(d.name,d.text,String(d.id||''))
   });
   c.on('close',()=>{if(net===n)lost('The host closed the room.')});
   n.timer=setInterval(()=>{if(n.started)send(c,{t:'pos',...me()})},66)
@@ -751,29 +1038,57 @@ function animateOthers(){
 }
 
 /* ---------- chat (inside a room only; the host relays) ---------- */
-const RUDE=/\b(f+u+c+k\w*|s+h+i+t\w*|b+i+t+c+h\w*|c+u+n+t\w*|w+a+n+k\w*|d+i+c+k|p+i+s+s\w*|a+r+s+e+|a+s+s+h+o+l+e+)\b/gi;
-const polite=t=>String(t||'').slice(0,100).replace(RUDE,w=>'*'.repeat(w.length)).trim();
+/* ---------- word filter ----------
+   The blocked words are scrambled (rot13) so the file does not spell them out. */
+const unscramble=t=>t.split(' ').map(w=>w.replace(/[a-z]/g,c=>String.fromCharCode((c.charCodeAt(0)-84)%26+97)));
+/* "u" also matches repeated letters, so "heeello" style spellings are caught */
+const stretch=w=>w.replace(/(.)\1*/g,(m,c)=>c+'{'+m.length+',}');
+const ANYWHERE=new RegExp(unscramble('shpx avttre avttn snttbg ovgpu nffubyr').map(stretch).join('|'));
+const WHOLE=new RegExp('^(?:'+unscramble('fuvg phag jnax qvpx cvff nefr onfgneq obyybpxf cevpx gjng fyhg juber pbpx chffl cbea cravf intvan frk frkl ahqr encr encvfg xlf anmv uvgyre phz snt ergneq fcnfgvp fcnm genaal puvax cnxv xvxr fcvp pbba qlxr tbbx jrgonpx').map(stretch).join('|')+')(?:s|es|ed|er|ers|ing|y|head|ty)?$');
+const KYS=new RegExp(unscramble('xvyylbhefrys tbqvr').map(stretch).join('|'));
+const LEET={'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','@':'a','$':'s','!':'i'};
+const PRIVATE=[/[^\s@]+@[^\s@]+\.[a-z]{2,}/gi,/(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:com|net|org|gg|io|me|co|uk|tv|xyz|app)\b\S*/gi,/\+?\d(?:[\s().-]*\d){6,}/g];
+function censor(text){
+ let t=String(text);
+ for(const re of PRIVATE)t=t.replace(re,w=>'*'.repeat(Math.min(w.length,8)));
+ /* a plain copy with the same length: no accents, lower case */
+ const plain=Array.from({length:t.length},(x,i)=>t[i].normalize('NFKD')[0].toLowerCase()).join('');
+ const words=[];
+ for(const m of plain.matchAll(/[a-z0-9@$]+(?:![a-z0-9@$]+)*/g))words.push({a:m.index,b:m.index+m[0].length,w:/[a-z]/.test(m[0])?m[0].replace(/[013457@$!]/g,c=>LEET[c]):m[0]});
+ /* join letters typed one at a time, like f u c k */
+ const groups=[];
+ for(let i=0;i<words.length;){
+  let j=i;while(j<words.length&&words[j].w.length===1)j++;
+  if(j-i>=3){groups.push({a:words[i].a,b:words[j-1].b,w:words.slice(i,j).map(x=>x.w).join('')});i=j}else groups.push(words[i++])
+ }
+ const bad=groups.filter(g=>ANYWHERE.test(g.w)||WHOLE.test(g.w));
+ if(KYS.test(groups.map(g=>g.w).join('')))bad.push({a:0,b:t.length});
+ const out=t.split('');for(const g of bad)for(let i=g.a;i<g.b;i++)if(out[i]!==' ')out[i]='*';
+ return out.join('')
+}
+const polite=(t,max=100)=>censor(String(t||'').slice(0,max)).trim();
 let lastSaid=0;
-function addLine(name,text){
- const t=polite(text);if(!t)return;
+function addLine(name,text,id){
+ const t=polite(text);if(!t||(net&&net.muted&&net.muted.has(id)))return;
+ if(net&&id){const h=net.heard||(net.heard=new Map());h.set(id,[...(h.get(id)||[]),t].slice(-5))}
  const p=document.createElement('div'),b=document.createElement('b');b.textContent=polite(name)+': ';p.append(b,t);
  const log=$('log');log.append(p);while(log.children.length>50)log.firstChild.remove();log.scrollTop=log.scrollHeight;
  if($('chat').hidden)toast(polite(name)+': '+t)
 }
 function relay(c,d){
  const now=Date.now();if(now-(c.saidAt||0)<800)return;c.saidAt=now;
- const m={t:'chat',name:c.info.name,text:polite(d.text)};if(!m.text||(net.open&&!QUICK.includes(m.text)))return;
- addLine(m.name,m.text);net.conns.forEach(o=>{if(o!==c)send(o,m)})
+ const m={t:'chat',id:c.peer,name:c.info.name,text:polite(d.text)};if(!m.text)return;
+ addLine(m.name,m.text,m.id);net.conns.forEach(o=>{if(o!==c)send(o,m)})
 }
 const QUICK=['Hi!','Good game','Follow me','Help!','Nice jump','Bye'];
 function speak(raw){
  const text=polite(raw);
  if(!net||!text||Date.now()-lastSaid<1000)return;lastSaid=Date.now();
- const m={t:'chat',name:myName(),text};
+ const m={t:'chat',id:'host',name:myName(),text};
  if(net.hosting)net.conns.forEach(c=>send(c,m));else send(net.conn,m);
- addLine(m.name,text);$('say').value=''
+ addLine(m.name,text,'me');$('say').value=''
 }
-$('chatform').onsubmit=e=>{e.preventDefault();if(net&&!net.open)speak($('say').value)};
+$('chatform').onsubmit=e=>{e.preventDefault();speak($('say').value)};
 $('quick').replaceChildren(...QUICK.map(q=>btn(q,()=>speak(q))));
 $('say').onfocus=()=>{keys={}};
 
@@ -797,7 +1112,7 @@ function loadGuest(){
  let p={};try{p=JSON.parse(localStorage.getItem('blockyard-profile'))||{}}catch(e){}
  profile={coins:+p.coins||0,owned:Array.isArray(p.owned)?p.owned:[],wearing:cleanWear(p.wearing)};dress()
 }
-function dress(){dressUp(hero,{...profile.wearing,...look});showShop()}
+function dress(){dressUp(hero,{...profile.wearing,...look});showShop();syncLook();showProfile()}
 function saveProfile(changes){
  if(changes.wearing)changes.wearing=cleanWear(changes.wearing);
  if(user&&db)return db.doc('users/'+user.uid).update(changes).catch(()=>toast('That did not save. Try again.'));
@@ -885,6 +1200,15 @@ function showReports(){
   const by={};all.docs.forEach(d=>(by[d.data().game]=by[d.data().game]||[]).push(d.id));
   const clear=ids=>Promise.all(ids.map(i=>db.doc('reports/'+i).delete()));
   const rows=Object.entries(by).map(([game,ids])=>{
+   if(game.startsWith('player_')){
+    const uid=game.slice(7),said=all.docs.filter(d=>d.data().game===game).map(d=>String(d.data().said||'')).join(' | ').slice(0,300);
+    const d=document.createElement('div');d.className='map';const b=document.createElement('b');b.textContent='Player #'+uid.slice(0,5)+' ('+ids.length+') said: '+(said||'nothing');
+    getProfile(uid,true).then(p=>{if(p)b.textContent=p.display+' @'+p.username+' ('+ids.length+') said: '+(said||'nothing')+(p.bio?' · bio: '+p.bio:'')},()=>{});
+    const no=()=>toast('Not allowed. Check your database rules.'),done=t=>()=>clear(ids).then(()=>{toast(t);showAdmin()});
+    d.append(b,btn('Ban player',()=>db.doc('bans/'+uid).set({at:Date.now()}).then(done('Banned'),no)),
+     btn('Clear their bio',()=>db.doc('profiles/'+uid).update({bio:'',display:'Player'}).then(done('Profile cleared'),no)),btn('Ignore',()=>clear(ids).then(showReports)));
+    return d
+   }
    const m=cloud.find(c=>c.pub.id===game);if(!m){clear(ids).catch(()=>{});return null}
    const d=document.createElement('div');d.className='map';const b=document.createElement('b');b.textContent=m.name+' by '+m.pub.by+' ('+ids.length+')';
    d.append(b,btn('Remove game',()=>clear(ids).then(()=>unpublish(game))),btn('Keep',()=>clear(ids).then(showReports)));return d}).filter(Boolean);
@@ -927,6 +1251,7 @@ function signedIn(u){
  $('signedout').hidden=!!u;$('signedin').hidden=!u;$('verified').hidden=!u||u.emailVerified;
  $('whoami').textContent=u?'Signed in as '+u.email:'';
  if(u){$('emailform').hidden=true;$('pass').value=''}
+ nick.hidden=false;watchSocial(u);
  if(!u){loadGuest();showAdmin();watchLobbies();return}
  const ref=db.doc('users/'+u.uid),oops=()=>note('Could not load your account. Check your database rules.');
  ref.get().then(s=>s.exists||ref.set({nick:myName(),coins:0,owned:[],wearing:{}})).then(()=>{
@@ -962,6 +1287,156 @@ function signedIn(u){
  $('out').onclick=()=>auth.signOut();
  auth.onAuthStateChanged(signedIn)
 })();
+
+/* ---------- profiles and friends ---------- */
+const isUid=v=>typeof v==='string'&&/^[\w-]{1,128}$/.test(v);
+const UNAME=/^[a-z0-9_]{3,20}$/,TAKENBY=['admin','owner','moderator','mod','blockyard','roblox','staff','support','system'];
+let mine=null,myLoaded=false,friends=[],people={},avatars={},studio=null,asked=null,synced='';
+const pairId=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+const cleanProfile=d=>d&&{username:UNAME.test(d.username)?d.username:'',display:polite(d.display,14)||'Player',bio:polite(d.bio,200),
+ colour:cleanColour(d.colour),skin:cleanColour(d.skin),legs:cleanColour(d.legs),wearing:cleanWear(d.wearing)};
+const myLook=()=>({colour:colorIn.value,skin:look.skin,legs:look.legs,wearing:cleanWear(profile.wearing)});
+function avatarPic(p){
+ const key=JSON.stringify([p.colour,p.skin,p.legs,p.wearing]);if(avatars[key])return avatars[key];
+ if(!studio){
+  const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(440,440);
+  const sc=new THREE.Scene(),ca=new THREE.PerspectiveCamera(34,1,.1,30),li=new THREE.DirectionalLight(0xffffff,.5);li.position.set(2,4,3);
+  sc.add(new THREE.HemisphereLight(0xffffff,0x667788,.85),li);ca.position.set(0,1.35,4.1);ca.lookAt(0,1.05,0);studio={r,sc,ca}
+ }
+ const {r,sc,ca}=studio,doll=robot(p.colour);doll.userData.skin.color.set(p.skin);doll.userData.legs.color.set(p.legs);
+ dressUp(doll,p.wearing);doll.rotation.y=.25;sc.add(doll);r.render(sc,ca);const url=r.domElement.toDataURL();sc.remove(doll);return avatars[key]=url
+}
+function showProfile(){
+ if(document.querySelector('section[data-page="profile"]').hidden)return;
+ const signed=!!(user&&db),name=mine?mine.display:myName();
+ $('avatar').src=avatarPic({...myLook()});
+ $('pname').textContent=name;
+ $('puser').textContent=mine?'@'+mine.username:!signed?'Sign up in Settings to get a username, bio and friends.':!user.emailVerified?'Verify your email in Settings to get a username.':myLoaded?'Press Edit profile to claim your username.':'Loading your profile…';
+ $('pbio').textContent=mine?mine.bio:'';
+ $('editprof').hidden=!(signed&&user.emailVerified&&myLoaded);
+ $('friendwrap').hidden=!mine;$('pfriends').hidden=!mine;
+ const n=friends.filter(f=>f.status==='friends').length;$('pfriends').textContent=n+(n===1?' Friend':' Friends');
+ if(mine)showFriends()
+}
+/* your look is copied to your profile so others can see it */
+function syncLook(){
+ if(!mine||!user)return;
+ const now=myLook(),key=JSON.stringify(now);if(key===synced)return;
+ clearTimeout(syncLook.t);syncLook.t=setTimeout(()=>{if(!mine||!user)return;synced=key;db.doc('profiles/'+user.uid).update(now).catch(()=>{synced=''})},800)
+}
+function openForm(){
+ $('funame').value=mine?mine.username:'';$('fdisplay').value=mine?mine.display:myName().slice(0,14);$('fbio').value=mine?mine.bio:'';
+ $('proferr').textContent='';$('profform').hidden=false;$('profform').scrollIntoView({block:'nearest'})
+}
+function saveMyProfile(){
+ const err=t=>$('proferr').textContent=t;
+ const username=$('funame').value.trim().replace(/^@/,'').toLowerCase(),display=$('fdisplay').value.trim(),bio=$('fbio').value.trim();
+ if(!UNAME.test(username))return err('Usernames are 3 to 20 letters, numbers or _.');
+ if(TAKENBY.includes(username)&&!isOwner)return err('That username is reserved.');
+ if(censor(username.replace(/_/g,' '))!==username.replace(/_/g,' ')||ANYWHERE.test(username.replace(/_/g,'')))return err('Pick a friendlier username.');
+ if(!display||censor(display)!==display)return err('Pick a friendlier display name.');
+ if(censor(bio)!==bio)return err('Your bio has a blocked word, a link, an email or a phone number in it.');
+ err('Saving…');
+ const old=mine?mine.username:'',uid=user.uid,data={username,display,bio,...myLook()};
+ db.doc('usernames/'+username).get().then(t=>{
+  if(t.exists&&t.data().uid!==uid){err('@'+username+' is taken. Try another.');return}
+  const batch=db.batch();
+  if(!t.exists)batch.set(db.doc('usernames/'+username),{uid});
+  if(old&&old!==username)batch.delete(db.doc('usernames/'+old));
+  batch.set(db.doc('profiles/'+uid),data);
+  return batch.commit().then(()=>{$('profform').hidden=true;toast('Profile saved')})
+ }).catch(()=>err('Could not save. The name may just have been taken, or the database rules need updating.'))
+}
+function getProfile(uid,fresh){
+ if(!fresh&&people[uid])return Promise.resolve(people[uid]);
+ return db.doc('profiles/'+uid).get().then(s=>s.exists?(people[uid]=cleanProfile(s.data())):null)
+}
+const bond=uid=>friends.find(f=>f.other===uid);
+function askFriend(uid){
+ if(!mine){toast('Claim a username on your Profile page first.');return}
+ if(uid===user.uid){toast('That is you.');return}
+ const b=bond(uid);
+ if(b){if(b.status==='pending'&&b.from===uid)return acceptFriend(uid);toast(b.status==='friends'?'You are already friends.':'You already sent a request.');return}
+ const users=[user.uid,uid].sort();
+ db.doc('friendships/'+pairId(user.uid,uid)).set({users,from:user.uid,status:'pending'}).then(()=>toast('Friend request sent'),()=>toast('Could not send the request.'))
+}
+const acceptFriend=uid=>db.doc('friendships/'+pairId(user.uid,uid)).update({status:'friends'}).then(()=>toast('You are now friends'),()=>toast('Could not accept it.'));
+const dropFriend=uid=>db.doc('friendships/'+pairId(user.uid,uid)).delete().catch(()=>toast('Could not do that.'));
+function showFriends(){
+ const row=(f,...buttons)=>{const d=document.createElement('div');d.className='map';const b=document.createElement('b'),p=people[f.other];
+  b.textContent=p?p.display+' @'+p.username:'Loading…';d.append(b,...buttons);
+  if(!p)getProfile(f.other).then(x=>{if(x)showFriends();else b.textContent='Deleted player'},()=>{});
+  return d};
+ const view=f=>btn('View',()=>viewProfile(f.other));
+ const sure=(label,fn)=>btn(label,x=>{if(x.dataset.sure)fn();else{x.dataset.sure=1;x.textContent='Tap again'}});
+ const pending=friends.filter(f=>f.status==='pending');
+ $('requests').replaceChildren(...pending.map(f=>f.from===user.uid?row(f,view(f),btn('Cancel request',()=>dropFriend(f.other)))
+   :row(f,view(f),btn('Accept',()=>acceptFriend(f.other),'go'),btn('Decline',()=>dropFriend(f.other)))));
+ const list=friends.filter(f=>f.status==='friends');
+ $('friendlist').replaceChildren(...list.map(f=>row(f,view(f),sure('Remove',()=>dropFriend(f.other)))));
+ if(!list.length&&!pending.length)$('friendlist').textContent='No friends yet. Add someone by their @username.'
+}
+function viewProfile(uid,extra){
+ if(!db||!user){toast('Sign in to see profiles.');return}
+ getProfile(uid,true).then(p=>{
+  if(!p){toast('That player has not made a profile yet.');return}
+  const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+  const img=el('img','','avatar');img.src=avatarPic(p);img.alt='';
+  const d=el('div','','row'),b=bond(uid);
+  if(uid!==user.uid){
+   if(!b)d.append(btn('Add friend',()=>{shut();askFriend(uid)},'go'));
+   else if(b.status==='friends')d.append(el('span','Friends ✓','pill'));
+   else if(b.from===uid)d.append(btn('Accept friend',()=>{shut();acceptFriend(uid)},'go'));
+   else d.append(el('span','Request sent','pill'))
+  }
+  d.append(...(extra||[]),btn('Close',shut));
+  $('dbox').replaceChildren(img,el('h2',p.display),el('p','@'+p.username,'mut'),el('p',p.bio,'bio'),d);$('detail').hidden=false
+ }).catch(()=>toast('Could not load that profile.'))
+}
+/* the Players list inside a room */
+function showPlayers(){
+ if(!net)return;
+ const muted=net.muted||(net.muted=new Set());
+ const h=document.createElement('h2');h.textContent='Players';
+ const rows=[...net.others].map(([id,o])=>{
+  const d=document.createElement('div');d.className='map';const b=document.createElement('b');b.textContent=o.name;d.append(b);
+  if(o.uid&&db){
+   getProfile(o.uid).then(p=>{if(p)b.textContent=p.display+' @'+p.username},()=>{});
+   d.append(btn('Profile',()=>viewProfile(o.uid)),btn('Add friend',()=>askFriend(o.uid)));
+  }
+  d.append(btn(muted.has(id)?'Unmute':'Mute',x=>{muted.has(id)?muted.delete(id):muted.add(id);x.textContent=muted.has(id)?'Unmute':'Mute'}));
+  if(o.uid&&db&&user)d.append(btn('Report',x=>{
+   const said=((net&&net.heard&&net.heard.get(id))||[]).join(' | ').slice(0,500);
+   db.doc('reports/player_'+o.uid+'_'+user.uid).set({game:'player_'+o.uid,at:Date.now(),name:o.name,said}).then(()=>toast('Reported to the admins'),()=>toast('Could not report.'));
+   muted.add(id);x.disabled=true}));
+  return d});
+ $('dbox').replaceChildren(h,...(rows.length?rows:[document.createTextNode('Nobody else is here yet.')]),btn('Close',shut));$('detail').hidden=false
+}
+function watchSocial(u){
+ mine=null;myLoaded=false;friends=[];people={};synced='';asked=null;$('profform').hidden=true;showProfile();
+ if(!u||!u.emailVerified)return;
+ unwatch.push(db.doc('profiles/'+u.uid).onSnapshot(s=>{
+  myLoaded=true;mine=s.exists?cleanProfile(s.data()):null;
+  if(mine){nick.value=mine.display;try{localStorage.setItem('blockyard-nick',mine.display)}catch(e){}showMe();syncLook()}
+  nick.hidden=!!mine;showProfile()
+ },()=>{myLoaded=true;toast('Could not load your profile. Check your database rules.');showProfile()}));
+ unwatch.push(db.collection('friendships').where('users','array-contains',u.uid).onSnapshot(s=>{
+  friends=s.docs.map(d=>{const x=d.data(),other=(x.users||[]).find(v=>v!==u.uid);return isUid(other)&&{other,from:x.from,status:x.status}}).filter(Boolean);
+  const waiting=friends.filter(f=>f.status==='pending'&&f.from!==u.uid).map(f=>f.other);
+  if(waiting.some(v=>!asked||!asked.has(v)))toast('You have a friend request. See your Profile page.');
+  asked=new Set(waiting);showProfile()
+ },()=>{}))
+}
+$('editprof').onclick=openForm;
+$('profcancel').onclick=()=>$('profform').hidden=true;
+$('profform').onsubmit=e=>{e.preventDefault();saveMyProfile()};
+$('editlook').onclick=()=>$('lookbox').hidden=!$('lookbox').hidden;
+$('toshop').onclick=()=>show('shop');
+$('addform').onsubmit=e=>{e.preventDefault();const name=$('addname').value.trim().replace(/^@/,'').toLowerCase();
+ if(!UNAME.test(name)){toast('Type their username, like @cool_builder');return}
+ db.doc('usernames/'+name).get().then(t=>{if(!t.exists){toast('No player called @'+name);return}askFriend(t.data().uid);$('addname').value=''},()=>toast('Could not search.'))};
+for(const id of ['color','skinc','legsc','nick'])$(id).addEventListener('input',()=>{showProfile();syncLook()});
+
 if(!db)loadGuest();
 
 /* ---------- pages, search, theme ---------- */
@@ -969,7 +1444,8 @@ function show(page){
  document.querySelectorAll('#pages section').forEach(e=>e.hidden=e.dataset.page!==page);
  document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.page===page;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
  $('search').value='';filter();$('pages').scrollTop=0;
- if(page==='shop')showShop()
+ if(page==='shop')showShop();
+ if(page==='profile'){$('profform').hidden=true;$('lookbox').hidden=true;showProfile()}
 }
 function filter(){
  const q=$('search').value.trim().toLowerCase();
@@ -977,7 +1453,7 @@ function filter(){
 }
 $('search').oninput=()=>{const q=$('search').value;if(document.querySelector('[data-page="home"]').hidden){show('home');$('search').value=q}filter()};
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{show(b.dataset.page);say('')});
-$('me').onclick=()=>show('settings');
+$('me').onclick=()=>show('profile');
 $('newbtn').onclick=()=>newMap();
 const darkQuery=matchMedia('(prefers-color-scheme:dark)');
 let theme='system';try{theme=localStorage.getItem('blockyard-theme')||'system'}catch(e){}
@@ -1004,7 +1480,8 @@ let last=performance.now();
 function loop(now){
  const dt=Math.min((now-last)/1000,.05);last=now;
  let f=focus;
- if(mode==='play'){for(let i=0;i<3;i++)step(dt/3);hero.position.set(P.x,P.y,P.z);f=new THREE.Vector3(P.x,P.y+1.2,P.z)}
+ if(mode==='play'){for(let i=0;i<3;i++)step(dt/3);tickScript(dt);hero.position.set(P.x,P.y,P.z);f=new THREE.Vector3(P.x,P.y+1.2,P.z);
+  if(shiftLock){f.x+=Math.cos(yaw)*1.2;f.z-=Math.sin(yaw)*1.2;f.y+=.4}}
  else if(mode==='menu'&&!still)yaw+=dt*.12;
  else if(mode==='build'){const s=300*dt;pan((keys.KeyD?s:0)-(keys.KeyA?s:0),(keys.KeyS?s:0)-(keys.KeyW?s:0));
   focus.y=Math.max(0,Math.min(H,focus.y+((keys.KeyE?1:0)-(keys.KeyQ?1:0))*8*dt))}
@@ -1015,7 +1492,7 @@ function loop(now){
 menu();requestAnimationFrame(loop);
 // keep the loading screen up briefly so it doesn't just flash
 setTimeout(()=>{clearTimeout(window.slowLoad);const l=$('loading');l.classList.add('gone');setTimeout(()=>l.remove(),400)},Math.max(0,900-performance.now()));
-window.__t={step,P,get keys(){return keys},get state(){return{coins,done,deaths}}};
+window.__t={step,tickScript,P,get map(){return map},get keys(){return keys},get state(){return{coins,done,deaths}}};
 })();
 </script>
 </body>
