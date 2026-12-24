@@ -43,29 +43,46 @@ p{color:var(--mut)}
 #toast{position:absolute;left:50%;top:120px;transform:translateX(-50%);pointer-events:none;text-align:center;max-width:90%}
 *{-webkit-tap-highlight-color:transparent}
 body{margin:0}
+[hidden]{display:none!important}
+#menu{background:#121215;color:#f5f6f8;color-scheme:dark;--panel:#232329;--ink:#f5f6f8;--line:#3a3a44;--mut:#b9bcc6}
+#detail{--panel:#232329;--ink:#f5f6f8;--line:#3a3a44;--mut:#b9bcc6;color:var(--ink);color-scheme:dark;position:absolute;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+#dbox{width:min(520px,100%);max-height:90%;overflow:auto;box-sizing:border-box;border-radius:18px 18px 0 0;padding-bottom:28px}
+#menu h2{margin:26px 0 10px;font-size:1.4rem}
+.strip{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+#menu .card{background:none;border:0;padding:0;text-align:left;min-width:0;display:flex;flex-direction:column;gap:4px}
+.strip .card{flex:0 0 130px}
+.card img,.card .plus,#dbox img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#232329}
+.card .plus{display:flex;align-items:center;justify-content:center;font-size:44px}
+.card b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+.card small{color:var(--mut)}
+#featured .card{width:100%}#featured img{aspect-ratio:16/9}#featured b{font-size:1.2rem}
+#dbox img{aspect-ratio:16/9}
+#editbar{bottom:82px;flex-wrap:nowrap;overflow-x:auto;pointer-events:auto}#editbar>*{flex:none;font-size:13px;padding:6px 10px}
 </style>
 </head>
 <body>
 <div id="app">
 <canvas id="c"></canvas>
-<div id="menu"><div class="sheet"><div class="box">
+<div id="menu"><div class="sheet">
 <h1>Blockyard</h1>
-<p>Build a world, then play it.</p>
-<div class="row"><label for="color">Your character colour</label><input type="color" id="color" value="#8b5cf6"></div>
-<h2>Play with friends</h2>
-<p>Press Host on any map below and give your friends the room code. To join a friend, type their code here.</p>
-<div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="10"><input id="room" maxlength="5" placeholder="Room code" aria-label="Room code" size="10"><button class="go" id="join">Join</button></div>
+<div class="row"><input id="nick" maxlength="14" placeholder="Nickname" aria-label="Nickname" size="10"><label for="color">Colour</label><input type="color" id="color" value="#8b5cf6"></div>
 <p id="net" role="status"></p>
-<h2>Ready-made games</h2><div id="samples"></div>
-<h2>Your maps</h2><div id="mine"></div>
-<div class="row"><button class="go" id="new">New map</button></div>
-<h2>Share and import</h2>
-<p>Press Share on a map to get its code. Paste a friend's code here and press Import.</p>
-<textarea id="code" aria-label="Map code"></textarea>
+<div id="featured"></div>
+<h2>Your games</h2><div id="mine" class="strip"></div>
+<div id="contwrap"><h2>Continue</h2><div id="recent" class="strip"></div></div>
+<div id="pubwrap" hidden><h2>Published games</h2><div id="published" class="grid"></div></div>
+<h2>Recommended for you</h2><div id="samples" class="grid"></div>
+<h2>Join a friend</h2>
+<div class="row"><input id="room" maxlength="5" placeholder="Room code" aria-label="Room code" size="10"><button class="go" id="join">Join</button></div>
+<h2>Import a game</h2>
+<textarea id="code" aria-label="Map code" placeholder="Paste a map code"></textarea>
 <div class="row"><button id="imp">Import</button><button id="copy">Copy code</button><span id="msg" role="status"></span></div>
-</div></div></div>
+</div></div>
+<div id="detail" hidden><div class="box" id="dbox" role="dialog" aria-modal="true"></div></div>
 <div class="bar" id="top" hidden></div>
 <div class="bar" id="tools" hidden></div>
+<div class="bar" id="editbar" hidden></div>
 <div id="stick" hidden><div id="knob"></div></div>
 <button id="jump" class="go" hidden>Jump</button>
 <div id="win" class="box" hidden></div>
@@ -79,13 +96,15 @@ const $=id=>document.getElementById(id);
 if(!window.THREE){$('msg').textContent='The 3D engine did not load. Check your connection and reload.';return}
 const W=32,H=16,MAX=6000;
 // id, name, colour
-const TYPES=[null,['Grass','#5cbf4a'],['Stone','#9aa3ad'],['Wood','#b9814a'],['Brick','#c8503c'],['Glass','#bfe9ff'],['Lava','#ff4a12'],['Bounce','#e94bd1'],['Coin','#ffd21f'],['Start','#27c6c0'],['Goal','#2fdc62']];
-const LAVA=6,BOUNCE=7,COIN=8,START=9,GOAL=10;
+const TYPES=[null,['Grass','#5cbf4a'],['Stone','#9aa3ad'],['Wood','#b9814a'],['Brick','#c8503c'],['Glass','#bfe9ff'],['Lava','#ff4a12'],['Bounce','#e94bd1'],['Coin','#ffd21f'],['Start','#27c6c0'],['Goal','#2fdc62'],['Checkpoint','#2f7dff'],['Speed','#ff9f1a'],['Ice','#d9f7ff'],['Sand','#e8d28a'],['Snow','#ffffff'],['Purple','#8b5cf6'],['Black','#2a2e38']];
+const LAVA=6,BOUNCE=7,COIN=8,START=9,GOAL=10,CHECK=11,SPEED=12,ICE=13;
 const solid=t=>t&&t!==COIN&&t!==GOAL;
 
 /* ---------- maps ---------- */
 function make(name,ground,fn){const m={name,ground,b:{}};fn((x,y,z,t)=>m.b[x+','+y+','+z]=t);return m}
+const PARKOUR='eyJuYW1lIjoiTGF2YSBQYXJrb3VyIChidXQgIGJldHRlcikiLCJncm91bmQiOiJsYXZhIiwiYiI6eyIyMCwwLDEiOjIsIjE4LDAsMSI6MiwiMTcsMCwxIjo1LCIxNywxLDEiOjUsIjE3LDAsMCI6NSwiMTcsMSwwIjo1LCIyMSwwLDEiOjUsIjIxLDEsMSI6NSwiMjEsMCwwIjo1LCIyMSwxLDAiOjUsIjIxLDIsMCI6NSwiMjEsMiwxIjo1LCIxNywyLDEiOjUsIjE3LDIsMCI6NSwiMTksMCwxIjo5LCIyMCwwLDAiOjIsIjE5LDAsMCI6MiwiMTgsMCwwIjoyLCIyMCwwLDIiOjIsIjE5LDAsMiI6MiwiMTgsMCwyIjoyLCIxNywwLDIiOjUsIjE3LDEsMiI6NSwiMTcsMiwyIjo1LCIyMSwwLDIiOjUsIjIxLDEsMiI6NSwiMjEsMiwyIjo1LCIyMCwxLDAiOjUsIjIwLDIsMCI6NSwiMTgsMSwwIjo1LCIxOSwxLDAiOjUsIjE4LDIsMCI6NSwiMTksMiwwIjo1LCIxOSwwLDQiOjQsIjE5LDAsNSI6NCwiMjAsMCw1Ijo0LCIyMCwwLDQiOjQsIjE5LDEsNSI6NCwiMjAsMSw1Ijo0LCIxOSwxLDYiOjQsIjIwLDEsNiI6NCwiMTksMiw2Ijo0LCIyMCwyLDYiOjQsIjE5LDIsNyI6NCwiMTksMyw3Ijo0LCIyMCwyLDciOjQsIjIwLDMsNyI6NCwiMjAsMyw4Ijo0LCIxOSwzLDgiOjQsIjE5LDQsOCI6NCwiMTksNCw5Ijo0LCIxOSw1LDkiOjQsIjIwLDQsOCI6NCwiMjAsNCw5Ijo0LCIyMCw1LDkiOjQsIjIwLDAsMTUiOjcsIjIwLDAsMTYiOjcsIjIwLDAsMTQiOjcsIjE5LDAsMTQiOjcsIjE5LDAsMTUiOjcsIjE5LDAsMTYiOjcsIjE4LDAsMTQiOjcsIjE4LDAsMTUiOjcsIjE4LDAsMTYiOjcsIjIxLDAsMTQiOjcsIjIxLDAsMTUiOjcsIjIxLDAsMTYiOjcsIjIwLDAsMTMiOjcsIjIxLDAsMTMiOjcsIjE4LDAsMTMiOjcsIjE5LDAsMTMiOjcsIjIwLDAsMTgiOjUsIjE5LDAsMTgiOjUsIjE4LDAsMTgiOjUsIjE5LDEsMTgiOjUsIjE4LDEsMTgiOjUsIjIwLDEsMTgiOjUsIjIxLDAsMTgiOjUsIjIxLDEsMTgiOjUsIjIxLDIsMTgiOjUsIjIwLDIsMTgiOjUsIjE5LDIsMTgiOjUsIjE4LDIsMTgiOjUsIjE4LDMsMTgiOjUsIjE5LDMsMTgiOjUsIjIwLDMsMTgiOjUsIjIxLDMsMTgiOjUsIjE5LDUsMTYiOjgsIjIwLDMsMjIiOjQsIjIxLDQsMjQiOjQsIjE5LDUsMjYiOjQsIjE2LDUsMjYiOjMsIjE2LDUsMjUiOjMsIjE1LDUsMjUiOjMsIjE2LDUsMjciOjMsIjE1LDUsMjciOjMsIjE0LDUsMjUiOjMsIjE0LDUsMjYiOjMsIjE0LDUsMjciOjMsIjE1LDUsMjYiOjMsIjE0LDYsMjUiOjEwLCIxNCw3LDI1IjoxMCwiMTQsOCwyNSI6MTAsIjE0LDksMjUiOjEwLCIxNCwxMCwyNSI6MX19';
 const samples=()=>[
+ decode(PARKOUR),
  make('Lava hop','lava',p=>{
   const pad=(x,y,z,t=2)=>{for(let i=0;i<2;i++)for(let j=0;j<2;j++)p(x+i,y,z+j,t)};
   pad(3,0,15,1);p(3,0,15,START);
@@ -103,6 +122,9 @@ const samples=()=>[
   for(let x=14;x<=18;x++)for(let z=10;z<=13;z++)p(x,7,z,2);
   p(15,8,12,COIN);p(17,8,11,GOAL)})
 ];
+const encode=m=>btoa(unescape(encodeURIComponent(JSON.stringify(m))));
+const decode=s=>clean(JSON.parse(decodeURIComponent(escape(atob(s.trim())))));
+
 let saved=[];
 try{saved=JSON.parse(localStorage.getItem('blockyard')||'[]').map(clean).filter(Boolean)}catch(e){saved=[]}
 function save(){try{localStorage.setItem('blockyard',JSON.stringify(saved))}catch(e){$('msg').textContent='This browser is not saving. Copy your map codes to keep them.'}}
@@ -115,9 +137,6 @@ function clean(m){
  }
  return{name:String(m.name||'My map').slice(0,30),ground:['grass','lava','sky'].includes(m.ground)?m.ground:'grass',b}
 }
-const encode=m=>btoa(unescape(encodeURIComponent(JSON.stringify(m))));
-const decode=s=>clean(JSON.parse(decodeURIComponent(escape(atob(s.trim())))));
-
 /* ---------- 3D ---------- */
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true})}catch(e){$('msg').textContent='This device cannot show 3D graphics.';return}
@@ -171,45 +190,111 @@ colorIn.oninput=()=>{skin.color.set(colorIn.value);try{localStorage.setItem('blo
 /* ---------- screens ---------- */
 let yaw=.7,pitch=.8,dist=30,focus=new THREE.Vector3(16,1,16),tool=1,testing=false,isSample=false;
 const btn=(text,fn,cls)=>{const b=document.createElement('button');b.textContent=text;b.onclick=()=>{b.blur();fn(b)};if(cls)b.className=cls;return b};
-function row(m,sample,i){
- const d=document.createElement('div');d.className='map';const n=document.createElement('b');n.textContent=m.name;d.append(n);
- d.append(btn('Play',()=>{map=m;isSample=sample;testing=false;play()},'go'));
- d.append(btn('Host',()=>host(m)));
- d.append(btn(sample?'Remix':'Build',()=>{if(sample){const c=clean(m);c.name=m.name+' remix';saved.push(c);save();map=c}else map=m;edit(true)}));
- if(!sample){
-  d.append(btn('Share',()=>{$('code').value=encode(m);$('msg').textContent='Code ready below.';$('code').scrollIntoView({block:'center'})}));
-  d.append(btn('Delete',b=>{if(b.dataset.sure){saved.splice(i,1);save();menu()}else{b.dataset.sure=1;b.textContent='Tap again to delete'}}));
+/* little isometric picture of a map */
+function thumb(m,w,h){
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+ const lava=m.ground==='lava';
+ const bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,lava?'#ffb35c':'#55c8ff');bg.addColorStop(1,lava?'#d8430f':m.ground==='sky'?'#dff4ff':'#5cbf4a');g.fillStyle=bg;g.fillRect(0,0,w,h);
+ const l=Object.entries(m.b).map(([k,t])=>{const [x,y,z]=k.split(',').map(Number);return{x,y,z,t,u:x-z,v:(x+z)/2-y}});
+ if(!l.length)return c.toDataURL();
+ l.sort((p,q)=>(p.x+p.z+p.y)-(q.x+q.z+q.y));
+ const us=l.map(p=>p.u),vs=l.map(p=>p.v),u0=Math.min(...us)-1,u1=Math.max(...us)+1,v0=Math.min(...vs)-.5,v1=Math.max(...vs)+1.5;
+ const k=Math.min(w*.92/(u1-u0),h*.92/(v1-v0),w/7),ox=w/2-(u0+u1)/2*k,oy=h/2-(v0+v1)/2*k;
+ const face=(pts,col,shade)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=col;g.fill();g.fillStyle='rgba(0,0,0,'+shade+')';g.fill()};
+ for(const p of l){
+  const x=ox+p.u*k,y=oy+p.v*k,col=TYPES[p.t][1];
+  if(p.t===COIN){g.beginPath();g.arc(x,y+k*.5,k*.6,0,7);g.fillStyle=col;g.fill();continue}
+  face([[x,y-k/2],[x+k,y],[x,y+k/2],[x-k,y]],col,0);
+  face([[x-k,y],[x,y+k/2],[x,y+k*1.5],[x-k,y+k]],col,.22);
+  face([[x+k,y],[x,y+k/2],[x,y+k*1.5],[x+k,y+k]],col,.4);
  }
- return d
+ return c.toDataURL()
 }
-function hud(){for(const id of ['top','tools','jump','win','stick'])$(id).hidden=true;$('top').replaceChildren();$('tools').replaceChildren();keys={};move.x=move.y=0;stickId=null;jumpHeld=false}
+const info=m=>{const v=Object.values(m.b),n=v.filter(t=>t===COIN).length;return v.length+(v.length===1?' block · ':' blocks · ')+n+(n===1?' coin':' coins')};
+function card(m,sample,i,wide){
+ const c=document.createElement('button');c.className='card';c.onclick=()=>detail(m,sample,i);
+ const img=new Image();img.alt='';img.src=thumb(m,wide?640:320,wide?360:320);
+ const n=document.createElement('b');n.textContent=m.name;const d=document.createElement('small');d.textContent=info(m);
+ c.append(img,n,d);return c
+}
+function remember(m){
+ try{const r=JSON.parse(localStorage.getItem('blockyard-recent')||'[]').filter(n=>n!==m.name);r.unshift(m.name);localStorage.setItem('blockyard-recent',JSON.stringify(r.slice(0,6)))}catch(e){}
+}
+const shut=()=>$('detail').hidden=true;
+function detail(m,sample,i){
+ const img=new Image();img.alt='';img.src=thumb(m,640,360);
+ const n=document.createElement('h2');n.textContent=m.name;const p=document.createElement('p');p.textContent=info(m);
+ const d=document.createElement('div');d.className='row';
+ d.append(btn('Play',()=>{shut();remember(m);map=m;isSample=sample;testing=false;play()},'go'));
+ d.append(btn('Play with friends',()=>{shut();remember(m);host(m)}));
+ d.append(btn(sample?'Remix':'Build',()=>{shut();if(sample){const c=clean(m);c.name=(m.name+' remix').slice(0,30);saved.push(c);save();map=c}else map=m;edit(true)}));
+ if(!sample){
+  d.append(btn('Share',()=>{shut();$('code').value=encode(m);$('msg').textContent='Code ready. Press Copy code.';$('code').scrollIntoView({block:'center'})}));
+  d.append(btn('Publish',()=>{shut();publish(m)}));
+  d.append(btn('Delete',b=>{if(b.dataset.sure){shut();saved.splice(i,1);save();menu()}else{b.dataset.sure=1;b.textContent='Tap again to delete'}}));
+ }
+ d.append(btn('Close',shut));
+ $('dbox').replaceChildren(img,n,p,d);$('detail').hidden=false
+}
+$('detail').onclick=e=>{if(e.target===$('detail'))shut()};
+function hud(){for(const id of ['top','tools','editbar','jump','win','stick'])$(id).hidden=true;unmark();$('editbar').replaceChildren();$('top').replaceChildren();$('tools').replaceChildren();keys={};move.x=move.y=0;stickId=null;jumpHeld=false}
+/* games listed in games.json, next to this page, are shown to every visitor */
+let published=[],publishedCodes=[],listRead=false;
+function showPublished(){$('pubwrap').hidden=!published.length;$('published').replaceChildren(...published.map(m=>card(m,true)))}
+fetch('games.json',{cache:'no-cache'}).then(r=>{if(r.status===404)return[];if(!r.ok)throw 0;return r.json()}).then(list=>{
+ if(!Array.isArray(list))throw 0;
+ publishedCodes=list;published=list.map(c=>{try{return decode(c)}catch(e){return null}}).filter(Boolean);listRead=true;
+ if(mode==='menu')menu()
+}).catch(()=>{});
+function publish(m){
+ if(!listRead){$('msg').textContent='Could not read games.json. Reload the website and try again.'}
+ else{
+  const code=encode(m),others=publishedCodes.filter(c=>{try{return decode(c).name!==m.name}catch(e){return false}});
+  $('code').value=JSON.stringify([code,...others],null,1);
+  $('msg').textContent='Press Copy code, then paste it over everything in games.json on GitHub.';
+ }
+ $('code').scrollIntoView({block:'center'})
+}
 function menu(){
  leave();hud();mode='menu';hero.visible=false;$('menu').hidden=false;
- $('samples').replaceChildren(...samples().map(m=>row(m,true)));
- $('mine').replaceChildren(...saved.map((m,i)=>row(m,false,i)));
- if(!saved.length){const p=document.createElement('p');p.textContent='No maps yet. Start a new one or remix a game above.';$('mine').append(p)}
- map=samples()[2];taken.clear();draw();focus.set(16,3,16);dist=30;pitch=.55;
+ shut();
+ const built=samples();
+ $('featured').replaceChildren(card(built[0],true,0,true));showPublished();
+ $('samples').replaceChildren(...built.slice(1).map(m=>card(m,true)));
+ const add=document.createElement('button');add.className='card';add.innerHTML='<span class="plus">+</span><b>Make a game</b>';add.onclick=newMap;
+ $('mine').replaceChildren(add,...saved.map((m,i)=>card(m,false,i)).reverse());
+ let names=[];try{names=JSON.parse(localStorage.getItem('blockyard-recent')||'[]')}catch(e){}
+ const again=names.map(n=>{const i=saved.findIndex(m=>m.name===n);if(i>=0)return card(saved[i],false,i);const m=[...built,...published].find(m=>m.name===n);return m&&card(m,true)}).filter(Boolean);
+ $('contwrap').hidden=!again.length;$('recent').replaceChildren(...again);
+ map=built[0];taken.clear();draw();
 }
-$('new').onclick=()=>{map={name:'My map '+(saved.length+1),ground:'grass',b:{'16,0,16':START}};saved.push(map);save();edit(true)};
+function newMap(){map={name:'My game '+(saved.length+1),ground:'grass',b:{'16,0,16':START}};saved.push(map);save();edit(true)}
 $('imp').onclick=()=>{try{const m=decode($('code').value);if(!m)throw 0;saved.push(m);save();menu();$('msg').textContent='Imported '+m.name+'.'}catch(e){$('msg').textContent='That code is not a Blockyard map. Paste the whole code.'}};
 $('copy').onclick=()=>{const t=$('code'),fail=()=>{t.focus();t.select();$('msg').textContent='Selected. Copy it now.'};
  try{navigator.clipboard.writeText(t.value).then(()=>$('msg').textContent='Copied.',fail)}catch(e){fail()}};
 
 function edit(reset){
  hud();mode='build';taken.clear();hero.visible=false;$('menu').hidden=true;$('top').hidden=$('tools').hidden=false;
- if(reset){focus.set(16,1,16);dist=24;pitch=.8;yaw=.7}
+ if(reset){focus.set(16,1,16);dist=24;pitch=.8;yaw=.7;undos=[];redos=[];brush='one'}
+ $('editbar').hidden=false;
  const name=document.createElement('input');name.value=map.name;name.maxLength=30;name.size=12;name.setAttribute('aria-label','Map name');
  name.onchange=()=>{map.name=name.value||'My map';save()};
  const g=document.createElement('select');g.setAttribute('aria-label','Ground');
  [['grass','Grass floor'],['lava','Lava floor'],['sky','No floor']].forEach(([v,t])=>g.add(new Option(t,v)));
  g.value=map.ground;g.onchange=()=>{map.ground=g.value;save();draw();g.blur()};
  $('top').append(btn('Menu',menu),name,g,btn('Test',()=>{testing=true;isSample=false;play()},'go'));
- [0,1,2,3,4,5,6,7,8,9,10].forEach(t=>{
+ TYPES.map((x,i)=>i).forEach(t=>{
   const b=btn('',()=>{tool=t;[...$('tools').children].forEach((c,i)=>c.classList.toggle('on',i===t))});
   const s=document.createElement('span');s.className='sw';s.style.background=t?TYPES[t][1]:'transparent';if(!t)s.textContent='✕';
   b.append(s,t?TYPES[t][0]:'Erase');if(t===tool)b.className='on';$('tools').append(b)
  });
- draw()
+ const brushes=[['one','Single'],['box','Box'],['paint','Paint']].map(([v,label])=>{
+  const b=btn(label,()=>{brush=v;unmark();brushes.forEach(o=>o.classList.toggle('on',o===b));
+   if(v==='box')toast('Box: tap one corner, then the other');if(v==='paint')toast('Paint: tap a block to change it')},v===brush?'on':'');return b});
+ const lift=d=>focus.y=Math.max(0,Math.min(H,focus.y+d));
+ const n=document.createElement('span');n.className='chip';n.id='count';
+ $('editbar').append(btn('Undo',undo),btn('Redo',redo),...brushes,btn('View up',()=>lift(2)),btn('View down',()=>lift(-2)),btn('Top view',()=>{pitch=pitch>1.3?.8:1.45}),n);
+ count();draw()
 }
 
 /* ---------- playing ---------- */
@@ -226,9 +311,10 @@ function play(){
  if(net){const r=document.createElement('span');r.className='chip';r.id='who';$('top').append(r,btn('Copy invite',()=>{
   const link=location.href.split('#')[0]+'#room='+net.code;
   try{navigator.clipboard.writeText(link).then(()=>toast('Invite link copied'),()=>toast(link))}catch(e){toast(link)}}));who()}
- respawn();yaw=map.name.startsWith('Lava hop')?-Math.PI/2:0;pitch=.45;dist=8;draw()
+ respawn();yaw=map.name.startsWith('Lava hop')?-Math.PI/2:map.name.startsWith('Lava Parkour')?Math.PI:0;pitch=.45;dist=8;draw()
 }
-function respawn(){P.x=spawn[0]+.5;P.y=spawn[1]+1.01;P.z=spawn[2]+.5;P.vx=P.vy=P.vz=0}
+let boost=0,onIce=false;
+function respawn(){boost=0;onIce=false;P.x=spawn[0]+.5;P.y=spawn[1]+1.01;P.z=spawn[2]+.5;P.vx=P.vy=P.vz=0}
 const at=(x,y,z)=>map.b[x+','+y+','+z];
 const R=.3,TALL=1.6;
 function overlap(fn){
@@ -244,14 +330,16 @@ function step(dt){
  let iz=move.y+((keys.KeyS||keys.ArrowDown)?1:0)-((keys.KeyW||keys.ArrowUp)?1:0);
  const l=Math.hypot(ix,iz);if(l>1){ix/=l;iz/=l}
  const c=Math.cos(yaw),s=Math.sin(yaw);
- P.vx=(ix*c+iz*s)*5.2;P.vz=(iz*c-ix*s)*5.2;
+ boost=Math.max(0,boost-dt);
+ const fast=boost>0?10:5.2,grip=onIce?Math.min(1,dt*2):1;
+ P.vx+=((ix*c+iz*s)*fast-P.vx)*grip;P.vz+=((iz*c-ix*s)*fast-P.vz)*grip;
  if(P.on&&(keys.Space||jumpHeld))P.vy=8.6;
  P.vy=Math.max(P.vy-22*dt,-20);P.on=false;
  let touched=[];
  for(const a of ['x','z','y']){
   const v=P['v'+a]*dt,old=P[a];P[a]+=v;
   if(hits()){
-   overlap((t,x,y,z)=>{if(solid(t))touched.push({t,under:a==='y'&&v<0})});
+   overlap((t,x,y,z)=>{if(solid(t))touched.push({t,under:a==='y'&&v<0,x,y,z})});
    P[a]=old;if(a==='y'){if(v<0){P.y=Math.floor(P.y+v)+1;if(hits())P.y=old;P.on=true}P.vy=0}
   }
  }
@@ -259,6 +347,11 @@ function step(dt){
  if(P.y<-8)return die();
  if(touched.some(o=>o.t===LAVA))return die();
  if(touched.some(o=>o.t===BOUNCE&&o.under)){P.vy=15;P.on=false}
+ const below=touched.filter(o=>o.under);
+ if(below.length)onIce=below.every(o=>o.t===ICE);
+ if(below.some(o=>o.t===SPEED))boost=1.2;
+ const cp=below.find(o=>o.t===CHECK);
+ if(cp&&String(spawn)!==String([cp.x,cp.y,cp.z])){spawn=[cp.x,cp.y,cp.z];toast('Checkpoint saved')}
  let changed=false,win=false;
  overlap((t,x,y,z)=>{const k=x+','+y+','+z;
   if(t===COIN&&!taken.has(k)){taken.add(k);coins++;changed=true}
@@ -273,6 +366,26 @@ function step(dt){
 
 /* ---------- building ---------- */
 const ray=new THREE.Raycaster();
+let brush='one',corner=null,undos=[],redos=[];
+const marker=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.08,1.08,1.08)),new THREE.LineBasicMaterial({color:'#111111'}));
+marker.visible=false;scene.add(marker);
+function unmark(){corner=null;marker.visible=false}
+function put(k,t){if(t)map.b[k]=t;else delete map.b[k]}
+/* apply [key,type] pairs as one step that can be undone */
+function change(list){
+ const step=[],next={...map.b};
+ for(const [k,t] of list){
+  const old=next[k]||0;if(old===t)continue;
+  if(t===START)for(const o in next)if(next[o]===START){step.push([o,START,0]);delete next[o]}
+  step.push([k,old,t]);if(t)next[k]=t;else delete next[k]
+ }
+ if(!step.length)return;
+ if(Object.keys(next).length>MAX){toast('That is too many blocks for one map');return}
+ map.b=next;undos.push(step);if(undos.length>100)undos.shift();redos=[];save();draw();count()
+}
+function undo(){unmark();const s=undos.pop();if(!s)return;for(let i=s.length-1;i>=0;i--)put(s[i][0],s[i][1]);redos.push(s);save();draw();count()}
+function redo(){unmark();const s=redos.pop();if(!s)return;s.forEach(c=>put(c[0],c[2]));undos.push(s);save();draw();count()}
+function count(){const e=$('count');if(e)e.textContent=Object.keys(map.b).length+' blocks'}
 function tap(cx,cy,erase){
  const r=$('c').getBoundingClientRect();
  ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-(cy-r.top)/r.height*2+1},cam);
@@ -280,14 +393,18 @@ function tap(cx,cy,erase){
  const floor=new THREE.Vector3();
  const onFloor=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),floor);
  const t=erase?0:tool;
- if(!t){if(hit){delete map.b[hit.object.userData.keys[hit.instanceId]];save();draw()}return}
+ const at3=hit&&hit.object.userData.keys[hit.instanceId].split(',').map(Number);
  let p;
- if(hit){const a=hit.object.userData.keys[hit.instanceId].split(',').map(Number),n=hit.face.normal;p=[a[0]+Math.round(n.x),a[1]+Math.round(n.y),a[2]+Math.round(n.z)]}
+ if(!t||brush==='paint')p=at3;
+ else if(hit){const n=hit.face.normal;p=[at3[0]+Math.round(n.x),at3[1]+Math.round(n.y),at3[2]+Math.round(n.z)]}
  else if(onFloor)p=[Math.floor(floor.x),0,Math.floor(floor.z)];
- else return;
- if(p[0]<0||p[0]>=W||p[1]<0||p[1]>=H||p[2]<0||p[2]>=W||Object.keys(map.b).length>=MAX)return;
- if(t===START)for(const k in map.b)if(map.b[k]===START)delete map.b[k];
- map.b[p.join(',')]=t;save();draw()
+ if(!p||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H||p[2]<0||p[2]>=W)return;
+ if(brush!=='box'){change([[p.join(','),t]]);return}
+ if(!corner){corner=p;marker.position.set(p[0]+.5,p[1]+.5,p[2]+.5);marker.visible=true;toast('Now tap the opposite corner');return}
+ if(t===START||t===GOAL){toast('Use Single for this block');unmark();return}
+ const lo=p.map((v,i)=>Math.min(v,corner[i])),hi=p.map((v,i)=>Math.max(v,corner[i])),list=[];
+ for(let x=lo[0];x<=hi[0];x++)for(let y=lo[1];y<=hi[1];y++)for(let z=lo[2];z<=hi[2];z++)list.push([x+','+y+','+z,t]);
+ unmark();change(list)
 }
 
 /* ---------- input ---------- */
@@ -322,6 +439,8 @@ cv.addEventListener('wheel',e=>{e.preventDefault();if(mode!=='menu')dist=Math.ma
 function pan(dx,dz){const c=Math.cos(yaw),s=Math.sin(yaw),k=dist*.0025;focus.x=Math.max(0,Math.min(W,focus.x+(dx*c+dz*s)*k));focus.z=Math.max(0,Math.min(W,focus.z+(dz*c-dx*s)*k))}
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||mode==='menu')return;keys[e.code]=true;if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keydown',e=>{if(mode!=='build'||!(e.ctrlKey||e.metaKey)||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+ if(e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo()}else if(e.code==='KeyY'){e.preventDefault();redo()}});
 addEventListener('blur',()=>keys={});
 const j=$('jump');j.onpointerdown=e=>{e.preventDefault();jumpHeld=true};j.onpointerup=j.onpointercancel=j.onpointerleave=()=>jumpHeld=false;
 
