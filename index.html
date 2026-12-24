@@ -114,6 +114,14 @@ body{margin:0}
 #profform label{display:block;margin:10px 0}#profform input,#profform textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;user-select:text;-webkit-user-select:text;resize:vertical}
 #dbox .row{margin-top:8px}
 #dbox img.avatar{width:220px;height:220px;aspect-ratio:1;object-fit:contain}
+#mename,.map b,#chat b{overflow-wrap:anywhere}
+.crown{margin-left:4px;font-size:.9em}
+.check{display:inline-block;width:1.05em;height:1.05em;margin-left:4px;border-radius:50%;background:#1d8bff;color:#fff;font:800 .72em/1.05em system-ui,sans-serif;text-align:center;vertical-align:middle}
+#peoplegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.person{min-width:0}.person .pic{position:relative}
+.person img{display:block;width:100%;aspect-ratio:1;border-radius:12px;background:var(--card);cursor:pointer}
+.person .pic button{position:absolute;right:6px;bottom:6px;padding:4px 10px;font-size:12px;background:#1b1d22;border-color:#1b1d22;color:#fff}
+.person b,.person small{display:block;overflow-wrap:anywhere}.person small{color:var(--mut)}
 </style>
 </head>
 <body>
@@ -129,6 +137,8 @@ window.slowLoad=setTimeout(()=>{document.getElementById('loadtext').textContent=
 <nav id="nav" aria-label="Main"><button data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button data-page="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Play</span></button><button data-page="create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg><span>Create</span></button><button data-page="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1 13H5zM9 8a3 3 0 016 0"/></svg><span>Shop</span></button><button data-page="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></button><button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4"/></svg><span>Settings</span></button></nav>
 <main id="pages"><div class="sheet">
 <p id="net" role="status"></p>
+<div class="row" id="stabs" hidden><button data-find="home">Games</button><button data-find="people">People</button></div>
+<section data-page="people" hidden><h2>People</h2><p id="peoplemsg" role="status"></p><div id="peoplegrid"></div></section>
 <section data-page="home">
 <div id="featured"></div>
 <div id="contwrap"><h2>Continue</h2><div id="recent" class="strip"></div></div>
@@ -166,7 +176,7 @@ window.slowLoad=setTimeout(()=>{document.getElementById('loadtext').textContent=
 <div class="row"><button class="go">Save profile</button><button type="button" id="profcancel">Cancel</button></div>
 </form>
 <div id="friendwrap" hidden><h2>Friends</h2>
-<form class="row" id="addform"><input id="addname" maxlength="21" placeholder="Their @username" aria-label="Friend's username" autocapitalize="off" autocomplete="off" autocorrect="off"><button class="go">Add friend</button></form>
+<form class="row" id="addform"><input id="addname" maxlength="21" placeholder="Their @username" aria-label="Friend's username" autocapitalize="off" autocomplete="off" autocorrect="off"><button class="go">Add friend</button><button type="button" id="findpeople">Find people</button></form>
 <div id="requests"></div><div id="friendlist"></div></div>
 </section>
 <section data-page="settings" hidden>
@@ -378,6 +388,19 @@ colorIn.oninput=()=>{hero.userData.colour.color.set(colorIn.value);try{localStor
 
 /* ---------- screens ---------- */
 let yaw=.7,pitch=.8,dist=30,focus=new THREE.Vector3(16,1,16),tool=1,testing=false,isSample=false;
+/* the owner's crown and the verified check. Only the owner can write them (see firestore.rules) */
+const badges=new Map();
+/* names may not contain symbols that look like a badge */
+const unbadge=t=>String(t).replace(/[\u221A\u2600-\u27BF\uFE0F\u20E3\u{1F000}-\u{1FAFF}]/gu,'').trim();
+const badgeText=uid=>{const b=badges.get(uid);return b?(b.owner?' 👑':'')+(b.verified?' ✔':''):''};
+function badgeNodes(uid){
+ const b=badges.get(uid),out=[];if(!b)return out;
+ const make=(cls,text,label)=>{const e=document.createElement('span');e.className=cls;e.textContent=text;e.title=label;e.setAttribute('role','img');e.setAttribute('aria-label',label);return e};
+ if(b.owner)out.push(make('crown','👑','Owner'));
+ if(b.verified)out.push(make('check','✓','Verified'));
+ return out
+}
+const named=(el,text,uid)=>{el.textContent=text;el.append(...badgeNodes(uid));return el};
 const btn=(text,fn,cls)=>{const b=document.createElement('button');b.textContent=text;b.onclick=()=>{b.blur();fn(b)};if(cls)b.className=cls;return b};
 /* little isometric picture of a map */
 function thumb(m,w,h){
@@ -437,7 +460,7 @@ let filed=[],published=[],cloud=[];
 function showPublished(){
  published=[...cloud,...filed.filter(f=>!cloud.some(c=>c.name===f.name))];
  $('pubwrap').hidden=!published.length;
- $('published').replaceChildren(...published.map(m=>{const c=card(m,true);if(m.pub)c.querySelector('small').textContent='by '+m.pub.by;return c}));
+ $('published').replaceChildren(...published.map(m=>{const c=card(m,true);if(m.pub)named(c.querySelector('small'),'by '+m.pub.by,m.pub.owner);return c}));
  filter()
 }
 fetch('games.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(list=>{
@@ -480,7 +503,7 @@ function menu(){
  const again=names.map(n=>{const i=saved.findIndex(m=>m.name===n);if(i>=0)return card(saved[i],false,i);const m=[...built,...published].find(m=>m.name===n);return m&&card(m,true)}).filter(Boolean);
  $('contwrap').hidden=!again.length;$('recent').replaceChildren(...again);
  map=built[0];taken.clear();draw();showShop();showLobbies();
- $('mename').textContent=$('nick').value.trim()||'Player';$('dot').style.background=$('color').value;
+ showMe();
 }
 function newMap(){map={name:'My game '+(saved.length+1),ground:'grass',b:{'16,0,16':START}};saved.push(map);save();edit(true)}
 $('imp').onclick=()=>{try{const m=decode($('code').value);if(!m)throw 0;saved.push(m);save();menu();$('msg').textContent='Imported '+m.name+'.'}catch(e){$('msg').textContent='That code is not a Blockyard map. Paste the whole code.'}};
@@ -903,8 +926,8 @@ const nick=$('nick');
 try{nick.value=localStorage.getItem('blockyard-nick')||''}catch(e){}
 nick.onchange=()=>{try{localStorage.setItem('blockyard-nick',nick.value)}catch(e){}
  if(user&&db)db.doc('users/'+user.uid).update({nick:myName()}).catch(()=>{})};
-const myName=()=>nick.value.trim().slice(0,14)||'Player';
-const cleanName=n=>polite(String(n||'Player').slice(0,14))||'Player';
+const myName=()=>unbadge(nick.value).slice(0,14)||'Player';
+const cleanName=n=>unbadge(polite(String(n||'Player').slice(0,14)))||'Player';
 const cleanColour=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#8b5cf6';
 const num=v=>Number.isFinite(v)?Math.max(-20,Math.min(60,v)):0;
 function tag(text){
@@ -915,9 +938,11 @@ function tag(text){
 }
 function upsert(id,p){
  let o=net.others.get(id);
- if(!o){o={mesh:robot(cleanColour(p.colour)),name:cleanName(p.name),colour:cleanColour(p.colour)};o.mesh.add(tag(o.name));o.mesh.position.set(num(p.x),num(p.y),num(p.z));scene.add(o.mesh);net.others.set(id,o)}
+ if(!o){o={mesh:robot(cleanColour(p.colour)),name:cleanName(p.name),colour:cleanColour(p.colour)};o.label=o.name;o.tag=tag(o.name);o.mesh.add(o.tag);o.mesh.position.set(num(p.x),num(p.y),num(p.z));scene.add(o.mesh);net.others.set(id,o)}
  const w=cleanWear(p.wear),ws=JSON.stringify(w);if(ws!==o.wear){o.wear=ws;dressUp(o.mesh,w)}
- o.uid=isUid(p.uid)?p.uid:'';o.x=num(p.x);o.y=num(p.y);o.z=num(p.z);o.r=Number.isFinite(p.r)?p.r:0;who()
+ o.uid=isUid(p.uid)?p.uid:'';
+ const label=o.name+badgeText(o.uid);if(label!==o.label){o.label=label;o.mesh.remove(o.tag);o.tag=tag(label);o.mesh.add(o.tag)}
+ o.x=num(p.x);o.y=num(p.y);o.z=num(p.z);o.r=Number.isFinite(p.r)?p.r:0;who()
 }
 function drop(id){const o=net&&net.others.get(id);if(!o)return;scene.remove(o.mesh);net.others.delete(id);toast(o.name+' left');who()}
 function who(){const e=$('who');if(e&&net)e.textContent='Room '+net.code+' · '+(net.others.size+1)+' playing'}
@@ -1071,9 +1096,10 @@ let lastSaid=0;
 function addLine(name,text,id){
  const t=polite(text);if(!t||(net&&net.muted&&net.muted.has(id)))return;
  if(net&&id){const h=net.heard||(net.heard=new Map());h.set(id,[...(h.get(id)||[]),t].slice(-5))}
- const p=document.createElement('div'),b=document.createElement('b');b.textContent=polite(name)+': ';p.append(b,t);
+ const uid=id==='me'?user&&user.uid:((net&&net.others.get(id))||{}).uid;
+ const p=document.createElement('div'),b=document.createElement('b');named(b,cleanName(name),uid);b.append(': ');p.append(b,t);
  const log=$('log');log.append(p);while(log.children.length>50)log.firstChild.remove();log.scrollTop=log.scrollHeight;
- if($('chat').hidden)toast(polite(name)+': '+t)
+ if($('chat').hidden)toast(cleanName(name)+badgeText(uid)+': '+t)
 }
 function relay(c,d){
  const now=Date.now();if(now-(c.saidAt||0)<800)return;c.saidAt=now;
@@ -1177,7 +1203,7 @@ function showLobbies(){
  const key=JSON.stringify(live.map(l=>[l.code,l.game,l.nick,l.players]));
  if(key!==shownLobbies){shownLobbies=key;$('lobbies').replaceChildren(...live.map(l=>{
   const d=document.createElement('div');d.className='map';const b=document.createElement('b');
-  b.textContent=polite(l.game)+' · '+polite(l.nick)+' · '+(+l.players||1)+'/'+LIMIT;
+  b.textContent=polite(l.game)+' · '+cleanName(l.nick)+badgeText(l.host)+' · '+(+l.players||1)+'/'+LIMIT;
   d.append(b,btn('Join',()=>{$('room').value=l.code;join()},'go'));return d}))}
  $('nolobby').textContent=!user?'Sign in to see public lobbies.':live.length?'':'No public lobbies yet. Tap a game and press Host public lobby.'
 }
@@ -1225,7 +1251,7 @@ function showAdmin(){
   $('people').replaceChildren(...people.docs.map(p=>{
    const id=p.id,d=document.createElement('div');d.className='map';const b=document.createElement('b');
    const self=user&&id===user.uid;
-   b.textContent=String(p.data().nick||'Player').slice(0,14)+' #'+id.slice(0,5)+(self?' (you)':staff.has(id)?' (admin)':'')+(out.has(id)?' (banned)':'');
+   named(b,cleanName(p.data().nick)+' #'+id.slice(0,5)+(self?' (you)':staff.has(id)?' (admin)':'')+(out.has(id)?' (banned)':''),id);
    const done=t=>()=>{toast(t);showAdmin()},no=()=>toast('Not allowed. Check your database rules.');
    /* second tap to confirm */
    const sure=(label,fn)=>btn(label,x=>{if(x.dataset.sure)fn();else{x.dataset.sure=1;x.textContent='Tap again: '+label.toLowerCase()}});
@@ -1236,6 +1262,7 @@ function showAdmin(){
      const n=Math.floor(+$('coinamount').value);
      if(!(n>=1&&n<=10000)){toast('Type a number from 1 to 10000');return}
      db.doc('users/'+id).update({coins:firebase.firestore.FieldValue.increment(n)}).then(done('Gave '+n+' coins'),no)}));
+   if(isOwner&&!self)d.append(btn(badges.get(id)&&badges.get(id).verified?'Remove check':'Verify',()=>setVerified(id)));
    if(isOwner&&!self)d.append(staff.has(id)?sure('Remove admin',()=>db.doc('admins/'+id).delete().then(done('Admin removed'),no))
      :sure('Make admin',()=>db.doc('admins/'+id).set({at:Date.now()}).then(done('Admin added'),no)));
    if(!self&&out.has(id))d.append(btn('Unban',()=>db.doc('bans/'+id).delete().then(done('Unbanned'),no)));
@@ -1265,7 +1292,7 @@ function signedIn(u){
   gifts=((s.data()||{}).items||[]).filter(g=>isShape(g.shape)).map(g=>({id:String(g.id),name:String(g.name).slice(0,20),shape:g.shape,colour:cleanColour(g.colour)}));showShop()},()=>{}));
  isOwner=u.emailVerified&&String(u.email).toLowerCase()===ADMIN;isAdmin=isOwner;showAdmin();watchLobbies();
  /* the owner is listed too, so other admins cannot ban them */
- if(isOwner)db.doc('admins/'+u.uid).set({owner:true}).catch(()=>{});
+ if(isOwner){db.doc('admins/'+u.uid).set({owner:true}).catch(()=>{});db.doc('badges/'+u.uid).set({owner:true,verified:true}).catch(()=>{})}
  else unwatch.push(db.doc('admins/'+u.uid).onSnapshot(s=>{const now=u.emailVerified&&s.exists;if(now!==isAdmin){isAdmin=now;showAdmin()}},()=>{}));
 }
 (()=>{
@@ -1293,7 +1320,7 @@ const isUid=v=>typeof v==='string'&&/^[\w-]{1,128}$/.test(v);
 const UNAME=/^[a-z0-9_]{3,20}$/,TAKENBY=['admin','owner','moderator','mod','blockyard','roblox','staff','support','system'];
 let mine=null,myLoaded=false,friends=[],people={},avatars={},studio=null,asked=null,synced='';
 const pairId=(a,b)=>a<b?a+'_'+b:b+'_'+a;
-const cleanProfile=d=>d&&{username:UNAME.test(d.username)?d.username:'',display:polite(d.display,14)||'Player',bio:polite(d.bio,200),
+const cleanProfile=d=>d&&{username:UNAME.test(d.username)?d.username:'',display:unbadge(polite(d.display,14))||'Player',bio:polite(d.bio,200),
  colour:cleanColour(d.colour),skin:cleanColour(d.skin),legs:cleanColour(d.legs),wearing:cleanWear(d.wearing)};
 const myLook=()=>({colour:colorIn.value,skin:look.skin,legs:look.legs,wearing:cleanWear(profile.wearing)});
 function avatarPic(p){
@@ -1310,7 +1337,7 @@ function showProfile(){
  if(document.querySelector('section[data-page="profile"]').hidden)return;
  const signed=!!(user&&db),name=mine?mine.display:myName();
  $('avatar').src=avatarPic({...myLook()});
- $('pname').textContent=name;
+ named($('pname'),name,user&&user.uid);
  $('puser').textContent=mine?'@'+mine.username:!signed?'Sign up in Settings to get a username, bio and friends.':!user.emailVerified?'Verify your email in Settings to get a username.':myLoaded?'Press Edit profile to claim your username.':'Loading your profile…';
  $('pbio').textContent=mine?mine.bio:'';
  $('editprof').hidden=!(signed&&user.emailVerified&&myLoaded);
@@ -1334,7 +1361,7 @@ function saveMyProfile(){
  if(!UNAME.test(username))return err('Usernames are 3 to 20 letters, numbers or _.');
  if(TAKENBY.includes(username)&&!isOwner)return err('That username is reserved.');
  if(censor(username.replace(/_/g,' '))!==username.replace(/_/g,' ')||ANYWHERE.test(username.replace(/_/g,'')))return err('Pick a friendlier username.');
- if(!display||censor(display)!==display)return err('Pick a friendlier display name.');
+ if(!display||censor(display)!==display||unbadge(display)!==display)return err('Pick a friendlier display name.');
  if(censor(bio)!==bio)return err('Your bio has a blocked word, a link, an email or a phone number in it.');
  err('Saving…');
  const old=mine?mine.username:'',uid=user.uid,data={username,display,bio,...myLook()};
@@ -1364,7 +1391,7 @@ const acceptFriend=uid=>db.doc('friendships/'+pairId(user.uid,uid)).update({stat
 const dropFriend=uid=>db.doc('friendships/'+pairId(user.uid,uid)).delete().catch(()=>toast('Could not do that.'));
 function showFriends(){
  const row=(f,...buttons)=>{const d=document.createElement('div');d.className='map';const b=document.createElement('b'),p=people[f.other];
-  b.textContent=p?p.display+' @'+p.username:'Loading…';d.append(b,...buttons);
+  named(b,p?p.display+' @'+p.username:'Loading…',f.other);d.append(b,...buttons);
   if(!p)getProfile(f.other).then(x=>{if(x)showFriends();else b.textContent='Deleted player'},()=>{});
   return d};
  const view=f=>btn('View',()=>viewProfile(f.other));
@@ -1390,7 +1417,8 @@ function viewProfile(uid,extra){
    else d.append(el('span','Request sent','pill'))
   }
   d.append(...(extra||[]),btn('Close',shut));
-  $('dbox').replaceChildren(img,el('h2',p.display),el('p','@'+p.username,'mut'),el('p',p.bio,'bio'),d);$('detail').hidden=false
+  if(isOwner&&uid!==user.uid)d.prepend(btn(badges.get(uid)&&badges.get(uid).verified?'Remove check':'Give verified check',()=>{shut();setVerified(uid)}));
+  $('dbox').replaceChildren(img,named(el('h2',''),p.display,uid),el('p','@'+p.username,'mut'),el('p',p.bio,'bio'),d);$('detail').hidden=false
  }).catch(()=>toast('Could not load that profile.'))
 }
 /* the Players list inside a room */
@@ -1399,9 +1427,9 @@ function showPlayers(){
  const muted=net.muted||(net.muted=new Set());
  const h=document.createElement('h2');h.textContent='Players';
  const rows=[...net.others].map(([id,o])=>{
-  const d=document.createElement('div');d.className='map';const b=document.createElement('b');b.textContent=o.name;d.append(b);
+  const d=document.createElement('div');d.className='map';const b=document.createElement('b');named(b,o.name,o.uid);d.append(b);
   if(o.uid&&db){
-   getProfile(o.uid).then(p=>{if(p)b.textContent=p.display+' @'+p.username},()=>{});
+   getProfile(o.uid).then(p=>{if(p)named(b,p.display+' @'+p.username,o.uid)},()=>{});
    d.append(btn('Profile',()=>viewProfile(o.uid)),btn('Add friend',()=>askFriend(o.uid)));
   }
   d.append(btn(muted.has(id)?'Unmute':'Mute',x=>{muted.has(id)?muted.delete(id):muted.add(id);x.textContent=muted.has(id)?'Unmute':'Mute'}));
@@ -1413,6 +1441,7 @@ function showPlayers(){
  $('dbox').replaceChildren(h,...(rows.length?rows:[document.createTextNode('Nobody else is here yet.')]),btn('Close',shut));$('detail').hidden=false
 }
 function watchSocial(u){
+ watchBadges();directory=null;
  mine=null;myLoaded=false;friends=[];people={};synced='';asked=null;$('profform').hidden=true;showProfile();
  if(!u||!u.emailVerified)return;
  unwatch.push(db.doc('profiles/'+u.uid).onSnapshot(s=>{
@@ -1437,13 +1466,70 @@ $('addform').onsubmit=e=>{e.preventDefault();const name=$('addname').value.trim(
  db.doc('usernames/'+name).get().then(t=>{if(!t.exists){toast('No player called @'+name);return}askFriend(t.data().uid);$('addname').value=''},()=>toast('Could not search.'))};
 for(const id of ['color','skinc','legsc','nick'])$(id).addEventListener('input',()=>{showProfile();syncLook()});
 
+/* ---------- badges and people search ---------- */
+let badgeWatch=null,directory=null,directoryAt=0,searching=0;
+function watchBadges(){
+ if(badgeWatch)return;
+ badgeWatch=db.collection('badges').onSnapshot(snap=>{
+  badges.clear();snap.docs.forEach(d=>badges.set(d.id,{owner:d.data().owner===true,verified:d.data().verified===true}));
+  showMe();showProfile();if(mode==='menu')showPublished();showPeople();
+  if(isAdmin)showAdmin();
+  if(net)net.others.forEach((o,id)=>upsert(id,{...o,wear:JSON.parse(o.wear||'null')}))
+ },()=>{badgeWatch=null})
+}
+function setVerified(uid){
+ const has=badges.get(uid)&&badges.get(uid).verified,ref=db.doc('badges/'+uid);
+ (has?ref.delete():ref.set({verified:true})).then(()=>toast(has?'Check removed':'Verified check given'),()=>toast('Not allowed. Check your database rules.'))
+}
+function loadDirectory(){
+ if(directory&&Date.now()-directoryAt<60000)return Promise.resolve(directory);
+ return db.collection('profiles').limit(300).get().then(all=>{
+  directory=all.docs.map(d=>{const p=cleanProfile(d.data());return p&&p.username&&{...p,uid:d.id}}).filter(Boolean);directoryAt=Date.now();return directory})
+}
+function showPeople(){
+ if(document.querySelector('section[data-page="people"]').hidden)return;
+ const say2=t=>$('peoplemsg').textContent=t,turn=++searching;
+ if(!db||!user||!user.emailVerified){$('peoplegrid').replaceChildren();say2('Sign in and verify your email to search for people.');return}
+ const q=$('search').value.trim().replace(/^@/,'').toLowerCase();
+ if(!directory)say2('Searching…');
+ /* an exact username is always looked up, however many players there are */
+ const exact=UNAME.test(q)?db.doc('usernames/'+q).get().then(t=>t.exists?getProfile(t.data().uid,true).then(p=>p&&{...p,uid:t.data().uid}):null):Promise.resolve(null);
+ Promise.all([loadDirectory(),exact]).then(([all,one])=>{
+  if(turn!==searching)return;
+  const list=one&&!all.some(p=>p.uid===one.uid)?[one,...all]:all;
+  const rank=p=>p.username===q?0:p.username.startsWith(q)||p.display.toLowerCase().startsWith(q)?1:2;
+  const found=list.filter(p=>!q||p.username.includes(q)||p.display.toLowerCase().includes(q))
+   .sort((a,b)=>rank(a)-rank(b)||!!badges.get(b.uid)-!!badges.get(a.uid)||a.username.localeCompare(b.username));
+  say2(!found.length?'Nobody found. Check the spelling.':found.length>40?'Showing 40 people. Type more to narrow it down.':'');
+  $('peoplegrid').replaceChildren(...found.slice(0,40).map(p=>{
+   const card=document.createElement('div');card.className='person';
+   const pic=document.createElement('div');pic.className='pic';
+   const img=document.createElement('img');img.src=avatarPic(p);img.alt='View '+p.display;img.onclick=()=>viewProfile(p.uid);
+   pic.append(img);
+   const b=bond(p.uid);
+   if(p.uid!==user.uid){
+    const label=!b?'+ Add':b.status==='friends'?'Friends':b.from===p.uid?'Accept':'Sent';
+    const add=btn(label,()=>askFriend(p.uid));add.disabled=label==='Friends'||label==='Sent';
+    add.setAttribute('aria-label',label+' '+p.username);pic.append(add)
+   }
+   const n=named(document.createElement('b'),p.display,p.uid),u=document.createElement('small');u.textContent='@'+p.username;
+   card.append(pic,n,u);return card}))
+ }).catch(()=>{if(turn===searching)say2('Search did not load. Check your database rules.')})
+}
+document.querySelectorAll('#stabs button').forEach(b=>b.onclick=()=>show(b.dataset.find,true));
+$('findpeople').onclick=()=>show('people');
+
 if(!db)loadGuest();
 
 /* ---------- pages, search, theme ---------- */
-function show(page){
+function show(page,keep){
  document.querySelectorAll('#pages section').forEach(e=>e.hidden=e.dataset.page!==page);
  document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.page===page;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
- $('search').value='';filter();$('pages').scrollTop=0;
+ if(!keep)$('search').value='';filter();$('pages').scrollTop=0;
+ $('stabs').hidden=page!=='people'&&!(page==='home'&&$('search').value);
+ document.querySelectorAll('#stabs button').forEach(b=>b.classList.toggle('on',b.dataset.find===page));
+ $('search').placeholder=page==='people'?'Search people':'Search games';
+ if(page==='people')showPeople();
  if(page==='shop')showShop();
  if(page==='profile'){$('profform').hidden=true;$('lookbox').hidden=true;showProfile()}
 }
@@ -1451,7 +1537,13 @@ function filter(){
  const q=$('search').value.trim().toLowerCase();
  document.querySelectorAll('[data-page="home"] .card').forEach(c=>c.classList.toggle('nomatch',!!q&&!c.querySelector('b').textContent.toLowerCase().includes(q)))
 }
-$('search').oninput=()=>{const q=$('search').value;if(document.querySelector('[data-page="home"]').hidden){show('home');$('search').value=q}filter()};
+$('search').oninput=()=>{
+ if(!document.querySelector('section[data-page="people"]').hidden){showPeople();return}
+ if(document.querySelector('[data-page="home"]').hidden)show('home',true);
+ $('stabs').hidden=!$('search').value;
+ document.querySelectorAll('#stabs button').forEach(b=>b.classList.toggle('on',b.dataset.find==='home'));
+ filter()
+};
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{show(b.dataset.page);say('')});
 $('me').onclick=()=>show('profile');
 $('newbtn').onclick=()=>newMap();
@@ -1465,7 +1557,7 @@ function applyTheme(){
 }
 document.querySelectorAll('#themes button').forEach(b=>b.onclick=()=>{theme=b.dataset.themePick;try{localStorage.setItem('blockyard-theme',theme)}catch(e){}applyTheme()});
 darkQuery.addEventListener('change',applyTheme);
-function showMe(){$('mename').textContent=$('nick').value.trim()||'Player';$('dot').style.background=$('color').value}
+function showMe(){named($('mename'),myName(),user&&user.uid);$('dot').style.background=$('color').value}
 $('nick').addEventListener('input',showMe);$('color').addEventListener('input',showMe);
 applyTheme();show('home');showMe();
 if(!db)$('noacct').textContent=!window.FIREBASE_CONFIG?'Sign-in is off: the settings file (config.js) did not load. Reload the page.':!window.firebase||!firebase.auth||!firebase.firestore?'Sign-in is off: Google\'s sign-in files were blocked. Check your ad blocker or network.':'Sign-in is off: the settings in config.js were not accepted.';
